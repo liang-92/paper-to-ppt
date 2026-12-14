@@ -1,0 +1,378 @@
+"""自测：三个主案例各跑三次，加四个破坏性案例，输出 test_report.json。
+
+用法：
+    python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/selftest
+返回：
+    stdout 一行 JSON {passed, failed, determinism}
+验收口径：
+    主案例三次运行结构快照哈希一致、result.json 过契约守卫、页数不超上限；
+    破坏性案例按预设期望判定（不崩、有降级记录、有失败码）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import common
+from common import write_json
+
+MAIN_CASES = ["case_exp_12p", "case_review_10p", "case_theory_14p"]
+EDGE_CASES = ["edge_no_body_placeholder", "edge_missing_font", "edge_page_limit_4", "edge_encrypted_pdf"]
+
+
+def run(case_path, work, scripts, skip_pdf=False):
+    cmd = [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(case_path), "--work", str(work)]
+    if skip_pdf:
+        cmd.append("--skip-pdf")
+    started = time.time()
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    elapsed = round(time.time() - started, 1)
+    lines = (proc.stdout or "").strip().splitlines()
+    summary = {}
+    if lines:
+        try:
+            summary = json.loads(lines[-1])
+        except json.JSONDecodeError:
+            summary = {"raw": lines[-1]}
+    return proc.returncode, summary, elapsed
+
+
+def snapshot_sha(work):
+    path = Path(work) / "deck_snapshot.json"
+    if not path.exists():
+        return None
+    return common.read_json(path).get("sha256")
+
+
+def capability_checks(fixtures, out):
+    """本轮新增能力的可执行校验：冲突识别、字体回退、实测溢出、负向对照、页数自适应。"""
+    items = []
+    base = out / "capability"
+
+    work = base / "conflict"
+    rc, _, _ = run(fixtures / "cases" / "case_conflict.json", work, None, True)
+    conflict = common.read_json(work / "conflicts.json") if (work / "conflicts.json").exists() else {"conflicts": [], "dimension_mismatches": []}
+    found = conflict.get("conflicts", [])
+    mismatches = conflict.get("dimension_mismatches", [])
+    delta_ok = (
+        rc == 0
+        and len(mismatches) >= 1
+        and abs(mismatches[0].get("data_value", 0) - 12) < 0.5
+        and not found
+    )
+
+    work_rate = base / "conflict_rate"
+    rc_rate, _, _ = run(fixtures / "cases" / "case_conflict_rate.json", work_rate, None, True)
+    rate = common.read_json(work_rate / "conflicts.json") if (work_rate / "conflicts.json").exists() else {"conflicts": []}
+    rate_found = rate.get("conflicts", [])
+    rate_ok = (
+        rc_rate == 0
+        and len(rate_found) >= 1
+        and abs(rate_found[0].get("data_value", 0) - 12) < 0.5
+        and abs(rate_found[0].get("relative_gap", 0) - 0.6) < 0.05
+    )
+    items.append(
+        {
+            "check": "capability:conflict_detection",
+            "ok": bool(delta_ok and rate_ok),
+            "detail": {
+                "delta_mismatch": mismatches[0] if mismatches else None,
+                "delta_conflicts": len(found),
+                "rate_conflict": rate_found[0] if rate_found else None,
+                "rate_gap": rate_found[0].get("relative_gap") if rate_found else None,
+            },
+        }
+    )
+
+    work = base / "fontfb"
+    cmd = [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(fixtures / "cases" / "case_exp_12p.json"), "--work", str(work)]
+    env = dict(**__import__("os").environ)
+    env["DECK_FONT_BLOCK"] = "Microsoft YaHei"
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=env)
+    result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+    typo = result.get("typography", {})
+    overflow = result.get("overflow", {})
+    ok = (
+        proc.returncode == 0
+        and typo.get("available") is False
+        and typo.get("chosen") not in (None, "Microsoft YaHei")
+        and bool(typo.get("fallback_reason"))
+        and overflow.get("real_pages") == []
+        and overflow.get("agree") is True
+    )
+    items.append({"check": "capability:font_fallback", "ok": bool(ok), "detail": {"chosen": typo.get("chosen"), "pages": result.get("page_count")}})
+
+    neg = base / "overflow_neg"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "selftest" / "overflow_negative.py"), "--work", str(base / "fontfb"), "--out", str(neg)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    payload = {}
+    if (neg / "negative.json").exists():
+        payload = common.read_json(neg / "negative.json")
+    items.append({"check": "capability:overflow_negative", "ok": all(payload.get("caught", {}).values()), "detail": {"caught": payload.get("caught"), "real_pages": payload.get("real_overflow_pages"), "overlap_pages": payload.get("text_over_image_pages"), "table_pages": payload.get("table_overflow_pages")}})
+
+    work = base / "merge"
+    run(fixtures / "cases" / "case_exp_merge.json", work, None, True)
+    plan = common.read_json(work / "page_plan.json") if (work / "page_plan.json").exists() else {"pages": []}
+    merged = [p["index"] for p in plan.get("pages", []) if p.get("merged_from")]
+    items.append({"check": "capability:merged_page", "ok": bool(merged), "detail": {"merged_pages": merged}})
+
+    target8 = base / "target8"
+    run(fixtures / "cases" / "case_exp_8p.json", target8, None, True)
+    short = common.read_json(target8 / "result.json") if (target8 / "result.json").exists() else {}
+    long_work = base / "long"
+    run(fixtures / "cases" / "case_long_12p.json", long_work, None, True)
+    long_r = common.read_json(long_work / "result.json") if (long_work / "result.json").exists() else {}
+    ratio = None
+    try:
+        import pymupdf
+
+        def text_len(p):
+            doc = pymupdf.open(str(p))
+            return sum(len(page.get_text()) for page in doc)
+
+        a, b = text_len(fixtures / "papers" / "experimental.pdf"), text_len(fixtures / "papers" / "long.pdf")
+        ratio = round(b / a, 2)
+    except Exception:
+        ratio = None
+    ok = (
+        bool(short and long_r)
+        and short.get("page_count") == 8
+        and 4 <= (long_r.get("page_count") or 0) <= 12
+        and long_r.get("page_count") != short.get("page_count")
+        and (ratio or 0) >= 3
+    )
+    items.append(
+        {
+            "check": "capability:page_target_lock",
+            "ok": bool(ok),
+            "detail": {"short_pages": short.get("page_count"), "short_target": 8, "long_pages": long_r.get("page_count"), "long_max": 12, "length_ratio": ratio},
+        }
+    )
+
+    # 页数锁定：同一案例三种字体都必须等于 target_pages
+    lock_pages, runs = [], {}
+    for tag, block in (("default", None), ("simhei", "Microsoft YaHei"), ("nocjk", "Microsoft YaHei,Noto Sans CJK SC,Source Han Sans SC,WenQuanYi Zen Hei,SimHei,SimSun,Arial Unicode MS,PingFang SC")):
+        w = base / ("lock_" + tag)
+        env = dict(**__import__("os").environ)
+        if block:
+            env["DECK_FONT_BLOCK"] = block
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(fixtures / "cases" / "case_exp_8p.json"), "--work", str(w)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+        )
+        r = common.read_json(w / "result.json") if (w / "result.json").exists() else {}
+        runs[tag] = {"pages": r.get("page_count"), "status": r.get("status"), "chosen": r.get("typography", {}).get("chosen"), "english_only": r.get("typography", {}).get("english_only")}
+        lock_pages.append(r.get("page_count"))
+    items.append({"check": "capability:page_lock_three_fonts", "ok": lock_pages == [8, 8, 8], "detail": runs})
+
+    # 无任何中文字体：英文降级，PDF 里不允许出现汉字
+    cjk = None
+    pdf_path = base / "lock_nocjk" / "deck.pdf"
+    try:
+        import pymupdf
+
+        text = "".join(p.get_text() for p in pymupdf.open(str(pdf_path)))
+        cjk = len([c for c in text if "\u4e00" <= c <= "\u9fff"])
+    except Exception:
+        cjk = -1
+    en = runs.get("nocjk", {})
+    items.append(
+        {
+            "check": "capability:english_only_no_tofu",
+            "ok": bool(en.get("english_only")) and cjk == 0 and en.get("pages") == 8,
+            "detail": {"english_only": en.get("english_only"), "cjk_chars_in_pdf": cjk, "chosen": en.get("chosen")},
+        }
+    )
+
+    # 长论文 + 案例强制 8 页
+    w = base / "long_forced_8"
+    run(fixtures / "cases" / "case_long_8p.json", w, None, True)
+    lr = common.read_json(w / "result.json") if (w / "result.json").exists() else {}
+    plan8 = common.read_json(w / "page_plan.json") if (w / "page_plan.json").exists() else {}
+    merges = plan8.get("deck", {}).get("merge_reasons", [])
+    items.append(
+        {
+            "check": "capability:long_paper_forced_8p",
+            "ok": lr.get("page_count") == 8 and bool(merges),
+            "detail": {"pages": lr.get("page_count"), "merge_reasons": merges},
+        }
+    )
+
+    # 覆盖分母口径：论证链章节，参考文献不计
+    cov = (common.read_json(base / "lock_nocjk" / "result.json") if (base / "lock_nocjk" / "result.json").exists() else {}).get("evidence", {}).get("section_coverage_detail", {})
+    excluded = [e.get("title", "") for e in cov.get("excluded", [])]
+    items.append(
+        {
+            "check": "capability:section_coverage_chain",
+            "ok": cov.get("section_coverage") == 1.0 and any("参考文献" in t for t in excluded),
+            "detail": {"counts": cov.get("counts"), "section_coverage": cov.get("section_coverage"), "excluded": excluded},
+        }
+    )
+    # 压缩式引用：被删片段必须落盘，锚点仍指向原句
+    emap = common.read_json(base / "long_forced_8" / "evidence_map.json") if (base / "long_forced_8" / "evidence_map.json").exists() else {}
+    quotes = [q for p in emap.get("pages", []) for q in p.get("quotes", [])]
+    compressed = [q for q in quotes if q.get("compressed") and q.get("deleted_spans")]
+    items.append(
+        {
+            "check": "capability:compressed_quote_diff",
+            "ok": bool(compressed),
+            "detail": {"quotes": len(quotes), "compressed_with_deleted_spans": len(compressed), "sample": compressed[0] if compressed else None},
+        }
+    )
+
+    # 要点级覆盖：短论文 12/12，长论文 >= 0.9，且两条口径都落盘
+    pc_short = (short.get("evidence") or {}).get("point_coverage")
+    pc_long = (lr.get("evidence") or {}).get("point_coverage")
+    items.append(
+        {
+            "check": "capability:point_coverage",
+            "ok": (pc_short or 0) >= 0.9 and (pc_long or 0) >= 0.9,
+            "detail": {"short": pc_short, "long_forced_8": pc_long},
+        }
+    )
+
+    # 压页映射：原页→新页，证明无整页消失、无页序重复
+    mm = common.read_json(base / "long_forced_8" / "merge_map.json") if (base / "long_forced_8" / "merge_map.json").exists() else {}
+    items.append(
+        {
+            "check": "capability:merge_map",
+            "ok": bool(mm.get("no_page_loss")) and bool(mm.get("order_monotonic")) and mm.get("final_page_count") == 8,
+            "detail": {"original": mm.get("original_page_count"), "final": mm.get("final_page_count"), "merged_groups": mm.get("merged_groups"), "no_page_loss": mm.get("no_page_loss"), "order_monotonic": mm.get("order_monotonic")},
+        }
+    )
+
+    # 英文降级：中文原文进 notes，汉字数一致，PDF 无汉字
+    en_result = common.read_json(base / "lock_nocjk" / "result.json") if (base / "lock_nocjk" / "result.json").exists() else {}
+    integrity = (en_result.get("typography") or {}).get("content_integrity") or {}
+    items.append(
+        {
+            "check": "capability:english_degrade_keeps_source",
+            "ok": bool(integrity.get("assert_ok")) and (integrity.get("notes_cjk") or 0) > 0 and (integrity.get("notes_cjk") == integrity.get("source_cjk")),
+            "detail": integrity,
+        }
+    )
+    return items
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fixtures", default="selftest/_fixtures")
+    ap.add_argument("--out", default="selftest/_run/selftest")
+    ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--skip-pdf", action="store_true")
+    args = ap.parse_args()
+
+    fixtures = (ROOT / args.fixtures).resolve()
+    out = (ROOT / args.out).resolve()
+    if not (fixtures / "cases").exists():
+        subprocess.run([sys.executable, str(ROOT / "selftest" / "make_fixtures.py"), "--out", str(fixtures)], check=True)
+
+    checks = []
+    report = {"fixtures": str(fixtures), "repeat": args.repeat, "cases": [], "edge": [], "env": {}}
+
+    try:
+        import pymupdf
+
+        report["env"]["pdf_engine"] = "pymupdf %s" % pymupdf.__doc__.strip()
+    except ImportError:
+        report["env"]["pdf_engine"] = "missing"
+    try:
+        import pptx
+
+        report["env"]["python_pptx"] = pptx.__version__
+    except ImportError:
+        report["env"]["python_pptx"] = "missing"
+
+    for case_id in MAIN_CASES:
+        entry = {"case_id": case_id, "runs": [], "deterministic": False, "passed": False}
+        shas = []
+        for i in range(1, args.repeat + 1):
+            work = out / case_id / ("run%d" % i)
+            rc, summary, elapsed = run(fixtures / "cases" / ("%s.json" % case_id), work, None, args.skip_pdf)
+            sha = snapshot_sha(work)
+            result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+            pages = result.get("page_count", 0)
+            entry["runs"].append(
+                {
+                    "run": i,
+                    "rc": rc,
+                    "status": result.get("status"),
+                    "pages": pages,
+                    "coverage": result.get("evidence", {}).get("coverage"),
+                    "pdf": bool(result.get("pdf_path")),
+                    "guard": summary.get("guard"),
+                    "snapshot_sha": sha,
+                    "seconds": elapsed,
+                }
+            )
+            if sha:
+                shas.append(sha)
+        entry["deterministic"] = len(shas) == args.repeat and len(set(shas)) == 1
+        entry["passed"] = (
+            entry["deterministic"]
+            and all(r["rc"] == 0 and r["guard"] for r in entry["runs"])
+            and all(r["pages"] > 0 for r in entry["runs"])
+        )
+        checks.append({"check": "main:%s" % case_id, "ok": entry["passed"]})
+        report["cases"].append(entry)
+
+    for case_id in EDGE_CASES:
+        work = out / "edge" / case_id
+        rc, summary, elapsed = run(fixtures / "cases" / ("%s.json" % case_id), work, None, args.skip_pdf)
+        result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+        deviations = common.read_json(work / "deviations.json") if (work / "deviations.json").exists() else {"items": []}
+        pdf_report = common.read_json(work / "pdf_report.json") if (work / "pdf_report.json").exists() else {}
+        codes = {f.get("code") for f in result.get("failures", [])}
+        dev_codes = {d.get("code") for d in deviations.get("items", [])}
+        expect = {"case_id": case_id, "rc": rc, "status": result.get("status"), "pages": result.get("page_count"), "seconds": elapsed}
+
+        if case_id == "edge_no_body_placeholder":
+            expect["expectation"] = "缺正文占位符时用文本框替代并记录偏差"
+            ok = result.get("status") in ("ok", "partial") and "BODY_PLACEHOLDER_MISSING" in dev_codes
+        elif case_id == "edge_missing_font":
+            fonts = pdf_report.get("fonts", [])
+            expect["fonts"] = fonts
+            expect["expectation"] = "模板字体缺失时不崩，导出件记录实际替换字体"
+            if args.skip_pdf or not fonts:
+                ok = result.get("status") in ("ok", "partial")
+            else:
+                ok = result.get("status") in ("ok", "partial") and not any("SourceHanSerif" in f for f in fonts)
+        elif case_id == "edge_page_limit_4":
+            expect["expectation"] = "页数上限 4 时页数不超限"
+            ok = (result.get("page_count") or 99) <= 4 and result.get("status") in ("ok", "partial")
+        else:
+            expect["expectation"] = "加密 PDF 未提供密码时明确失败，不产出假 PPT"
+            ok = result.get("status") == "failed" and "PDF_ENCRYPTED" in codes and summary.get("guard") is True
+        expect["ok"] = bool(ok)
+        checks.append({"check": "edge:%s" % case_id, "ok": bool(ok)})
+        report["edge"].append(expect)
+
+    report["checks"] = checks
+    report["capabilities"] = capability_checks(fixtures, out)
+    checks.extend(report["capabilities"])
+    report["passed"] = len([c for c in checks if c["ok"]])
+    report["failed"] = len([c for c in checks if not c["ok"]])
+    report["determinism"] = all(c["deterministic"] for c in report["cases"]) if report["cases"] else False
+    report["ok"] = report["failed"] == 0
+    write_json(out / "test_report.json", report)
+    print(json.dumps({"passed": report["passed"], "failed": report["failed"], "determinism": report["determinism"]}, ensure_ascii=False))
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

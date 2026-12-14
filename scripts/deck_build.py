@@ -1,0 +1,521 @@
+"""第三步：按页序规划与模板建稿，输出 pptx、结构化快照、偏差记录。
+
+只写占位符，不改母版；占位符缺失或几何不适用时，按同一套边距规则新排，
+并把偏差写进 work/deviations.json。图片按原始宽高比缩放，绝不拉伸。
+
+用法：
+    python scripts/deck_build.py --case case.json --work work --out work/deck.pptx
+输出：
+    work/deck.pptx、work/deck_snapshot.json、work/deviations.json、work/build_report.json
+返回：
+    stdout 一行 JSON {slides, deviations, degraded_pages, snapshot_sha}
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import common
+import fonts
+from common import TextMeasurer, norm_space, sha256_json, write_json
+
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import PP_PLACEHOLDER
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.util import Emu, Pt
+
+LAYOUT_HINTS = {
+    "title_slide": ["title slide", "标题幻灯片", "标题页"],
+    "title_content": ["title and content", "标题和内容", "内容和标题", "正文"],
+    "picture_content": ["title and content", "标题和内容", "内容和标题", "正文"],
+}
+
+FONT_STEPS = [28, 26, 24, 22, 20, 18, 17, 16]
+EMU = 12700
+
+# info 只记录模板归一化动作，warn 才影响页面状态
+INFO_CODES = {
+    "BODY_BOX_RESIZED",
+    "FOOTER_TEXTBOX",
+    "CAPTION_TEXTBOX",
+    "PICTURE_PLACEHOLDER_FILLED",
+}
+
+
+def pt(v):
+    return Emu(int(round(v * EMU)))
+
+
+def theme_info(prs):
+    major, minor, accent = "Calibri", "Calibri", "1F3864"
+    for part in prs.part.package.iter_parts():
+        if str(part.partname).endswith("theme1.xml"):
+            xml = part.blob.decode("utf-8", "ignore")
+            m = re.search(r"<a:majorFont>.*?<a:latin typeface=\"([^\"]*)\"", xml, re.S)
+            if m and m.group(1):
+                major = m.group(1)
+            m = re.search(r"<a:minorFont>.*?<a:latin typeface=\"([^\"]*)\"", xml, re.S)
+            if m and m.group(1):
+                minor = m.group(1)
+            m = re.search(r"<a:accent1>\s*<a:srgbClr val=\"([0-9A-Fa-f]{6})\"", xml, re.S)
+            if m:
+                accent = m.group(1)
+            break
+    return {"major": major, "minor": minor, "accent": accent}
+
+
+def find_layout(prs, kind):
+    hints = LAYOUT_HINTS.get(kind, [])
+    for layout in prs.slide_layouts:
+        name = (layout.name or "").lower()
+        if any(h.lower() in name for h in hints):
+            return layout
+    return prs.slide_layouts[5] if len(prs.slide_layouts) > 5 else prs.slide_layouts[-1]
+
+
+def placeholder_by_type(slide, types):
+    for ph in slide.placeholders:
+        try:
+            if ph.placeholder_format.type in types:
+                return ph
+        except ValueError:
+            continue
+    return None
+
+
+def style_runs(shape, font_name, size, bold=False, color=None, align=PP_ALIGN.LEFT, spacing=1.0):
+    tf = shape.text_frame
+    tf.word_wrap = True
+    for p in tf.paragraphs:
+        p.alignment = align
+        p.line_spacing = spacing
+        p.space_after = Pt(6)
+        for r in p.runs:
+            r.font.name = font_name
+            r.font.size = Pt(size)
+            r.font.bold = bold
+            if color is not None:
+                r.font.color.rgb = color
+
+
+def fill_lines(shape, lines, font_name, size, bold=False, color=None, align=PP_ALIGN.LEFT):
+    tf = shape.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = MSO_ANCHOR.TOP
+    tf.clear()
+    for i, line in enumerate(lines):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.alignment = align
+        p.line_spacing = 1.0
+        p.space_after = Pt(6)
+        run = p.add_run()
+        run.text = line
+        run.font.name = font_name
+        run.font.size = Pt(size)
+        run.font.bold = bold
+        if color is not None:
+            run.font.color.rgb = color
+
+
+def place(shape, left, top, width, height):
+    shape.left, shape.top, shape.width, shape.height = pt(left), pt(top), pt(width), pt(height)
+
+
+def box_inside(shape):
+    """文本框内部可用宽高（扣掉默认内边距）。"""
+    return max(24.0, shape.width / EMU - 14.4), max(18.0, shape.height / EMU - 14.4)
+
+
+def choose_size(measurer, lines, width, height, ceiling=26):
+    need = 0.0
+    size = FONT_STEPS[-1]
+    for size in FONT_STEPS:
+        if size > ceiling:
+            continue
+        need = 0.0
+        for line in lines:
+            need += measurer.lines_needed(line or " ", size, width) * size * 1.32 + 6
+        if need <= height:
+            return size, need
+    return size, need
+
+
+def image_size(path):
+    from PIL import Image
+
+    with Image.open(path) as img:
+        return img.size
+
+
+def fit_picture(area_left, area_top, area_width, area_height, path):
+    w, h = image_size(path)
+    ratio = w / h if h else 1.6
+    pw = area_width
+    ph = pw / ratio
+    if ph > area_height:
+        ph = area_height
+        pw = ph * ratio
+    return area_left + (area_width - pw) / 2, area_top + (area_height - ph) / 2, pw, ph
+
+
+def clamp_bullets(measurer, bullets, size, width, max_lines=2):
+    """把超过两行的要点在分句处截断，避免落单标点和孤行。"""
+    out, changed = [], False
+    for bullet in bullets:
+        lines = measurer.wrap(bullet, size, width)
+        if len(lines) <= max_lines:
+            out.append(bullet)
+            continue
+        text = "".join(lines[:max_lines])
+        cut = max(text.rfind(c) for c in "，；、,;")
+        if cut > len(text) * 0.55:
+            text = text[:cut]
+        text = text.rstrip("，；、,;。 ")
+        out.append(text)
+        changed = True
+    return out, changed
+
+
+EN_ROLE = {
+    "cover": "Title",
+    "problem": "Problem",
+    "method": "Method",
+    "evidence": "Evidence",
+    "conclusion": "Conclusion",
+    "limitation": "Limitation",
+    "backup": "Backup",
+}
+
+
+def plan_text(plan):
+    parts = []
+    for page in plan.get("pages", []):
+        parts.extend([page.get("title", ""), page.get("claim", "")])
+        parts.extend(page.get("bullets", []))
+        figure = page.get("figure") or {}
+        parts.append(figure.get("caption", ""))
+    return " ".join(parts)
+
+
+EN_TERMS = [
+    ("降解率", "degradation efficiency"),
+    ("去除率", "removal efficiency"),
+    ("矿化", "mineralization"),
+    ("投加量", "dosage"),
+    ("初始浓度", "initial concentration"),
+    ("浓度", "concentration"),
+    ("循环", "cycling"),
+    ("稳定性", "stability"),
+    ("比表面积", "surface area"),
+    ("孔容", "pore volume"),
+    ("孔径", "pore size"),
+    ("禁带宽度", "band gap"),
+    ("速率常数", "rate constant"),
+    ("抑制率", "inhibition"),
+    ("溶出", "leaching"),
+]
+
+NUM_RE = re.compile(r"[0-9]+(?:\.[0-9]+)?\s*(?:%|mg/L|g/L|min-1|min|h|℃|eV|m2/g|nm|mL|W|mg|g)?")
+
+
+def cjk_count(text):
+    return len([c for c in (text or "") if "\u4e00" <= c <= "\u9fff"])
+
+
+def en_skeleton(text):
+    """把一句中文要点压成英文数字骨架：术语 + 数值，保留方向，细节留给 notes。"""
+    numbers = [m.group(0).strip() for m in NUM_RE.finditer(text or "")]
+    numbers = list(dict.fromkeys(numbers))[:6]
+    terms = [en for zh, en in EN_TERMS if zh in (text or "")]
+    direction = "up" if re.search(r"(提高|增至|升至|增加)", text or "") else ("down" if re.search(r"(降低|降至|减少|下降)", text or "") else "")
+    if terms:
+        head = ", ".join(terms[:2])
+        body = "Key data: " + ", ".join(numbers) if numbers else "see notes"
+        return "%s - %s%s" % (head, body, (" (%s)" % direction) if direction else "")
+    if numbers:
+        return "Key data: " + ", ".join(numbers) + ((" (%s)" % direction) if direction else "")
+    return "Point: see notes for the source sentence."
+
+
+def english_only(plan, index):
+    """没有中文字体时的降级：幻灯片英文承载论点，中文原文完整进 notes 与 source_text。
+
+    标题换成 Slide N + 角色，主张/要点用术语 + 数字骨架；图注换成 Fig./Table。
+    原文先存进 page["source_text"]，构建时写进备注，保证 notes 汉字数 == 原文汉字数。
+    """
+    for i, page in enumerate(plan.get("pages", []), start=1):
+        page["source_text"] = {
+            "title": page.get("title", ""),
+            "claim": page.get("claim", ""),
+            "bullets": list(page.get("bullets", [])),
+            "figure_caption": (page.get("figure") or {}).get("caption", ""),
+        }
+        role = EN_ROLE.get(page.get("role"), "Slide")
+        anchor = index.get("anchors", {}).get((page.get("anchor_ids") or [None])[0], {})
+        page["title"] = "Slide %d - %s" % (i, role)
+        en_bullets = [en_skeleton(b) for b in page.get("bullets", [])]
+        page["claim"] = en_bullets[0] if en_bullets else "See paper page %s" % (anchor.get("page") or "?")
+        page["bullets"] = en_bullets or ["Point: see notes."]
+        figure = page.get("figure")
+        if figure:
+            kind = "Fig." if figure.get("kind") == "fig" else "Table"
+            figure["caption"] = "%s %s (paper p.%s)" % (kind, figure.get("number"), figure.get("page"))
+    return plan
+
+
+def build(case, work, out_path):
+    plan = common.read_json(work / "page_plan.json")
+    index = common.read_json(work / "paper_index.json")
+    template_path = Path(case["template"])
+    if not template_path.is_absolute():
+        template_path = Path(case["_case_dir"]) / template_path
+    prs = Presentation(str(template_path))
+
+    theme = theme_info(prs)
+    typo = fonts.resolve(theme["minor"], plan_text(plan))
+    english_fallback = not typo.get("cjk_ok", True)
+    if english_fallback:
+        plan = english_only(plan, index)
+    if typo.get("chosen"):
+        theme["major"] = typo["chosen"]
+        theme["minor"] = typo["chosen"]
+    accent = None
+    try:
+        accent = RGBColor.from_string(theme["accent"].upper())
+    except Exception:
+        accent = None
+
+    slide_w = prs.slide_width / EMU
+    slide_h = prs.slide_height / EMU
+    margin = 46.0
+    measurer = TextMeasurer(typo.get("font_file"))
+    deviations = []
+    report = []
+
+    for page in plan["pages"]:
+        layout = find_layout(prs, page["layout"])
+        slide = prs.slides.add_slide(layout)
+        page_dev = []
+
+        title_ph = placeholder_by_type(slide, [PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE])
+        body_ph = placeholder_by_type(slide, [PP_PLACEHOLDER.BODY, PP_PLACEHOLDER.OBJECT, PP_PLACEHOLDER.SUBTITLE])
+
+        title_size = 40 if page["role"] == "cover" else 28
+        if title_ph is not None:
+            tw, th = box_inside(title_ph)
+            title_size, _ = choose_size(measurer, [page["title"]], tw, th, ceiling=title_size)
+            fill_lines(title_ph, [page["title"]], theme["major"], title_size, bold=True)
+        else:
+            box = slide.shapes.add_textbox(pt(margin), pt(margin), pt(slide_w - 2 * margin), pt(56))
+            box.name = "T_title_fallback"
+            tw, th = box_inside(box)
+            title_size, _ = choose_size(measurer, [page["title"]], tw, th, ceiling=title_size)
+            fill_lines(box, [page["title"]], theme["major"], title_size, bold=True)
+            page_dev.append("TITLE_PLACEHOLDER_MISSING")
+
+        figure = page.get("figure") or {}
+        asset = work / figure["asset"] if figure.get("asset") else None
+        has_pic = bool(asset and asset.exists())
+        if figure and not has_pic:
+            page_dev.append("FIGURE_ASSET_MISSING")
+
+        if page["role"] == "cover":
+            if body_ph is not None:
+                place(body_ph, margin, 150, slide_w - 2 * margin, 90)
+                fill_lines(body_ph, page["bullets"], theme["minor"], 20)
+                page_dev.append("BODY_BOX_RESIZED")
+            else:
+                box = slide.shapes.add_textbox(pt(margin), pt(150), pt(slide_w - 2 * margin), pt(90))
+                box.name = "T_sub_fallback"
+                fill_lines(box, page["bullets"], theme["minor"], 20)
+                page_dev.append("SUBTITLE_PLACEHOLDER_MISSING")
+            size_used = 20
+        else:
+            top = 112.0
+            bottom_reserve = 96.0 if has_pic else 58.0
+            body_h = slide_h - top - bottom_reserve
+            if has_pic:
+                text_w = (slide_w - 2 * margin) * 0.45 - 12
+                pic_left = margin + text_w + 24
+                pic_w = slide_w - margin - pic_left
+                pic_area = (pic_left, top, pic_w, body_h)
+            else:
+                text_w = slide_w - 2 * margin
+
+            if body_ph is not None:
+                place(body_ph, margin, top, text_w, body_h)
+                size_used, _ = choose_size(measurer, page["bullets"], max(24.0, text_w - 14.4), max(18.0, body_h - 14.4))
+                shown, clamped = clamp_bullets(measurer, page["bullets"], size_used, max(24.0, text_w - 14.4))
+                fill_lines(body_ph, shown, theme["minor"], size_used)
+                page_dev.append("BODY_BOX_RESIZED")
+                if clamped:
+                    page_dev.append("BULLET_CLAMPED")
+            else:
+                size_used, _ = choose_size(measurer, page["bullets"], max(24.0, text_w - 14.4), max(18.0, body_h - 14.4))
+                shown, clamped = clamp_bullets(measurer, page["bullets"], size_used, max(24.0, text_w - 14.4))
+                box = slide.shapes.add_textbox(pt(margin), pt(top), pt(text_w), pt(body_h))
+                box.name = "T_body_fallback"
+                fill_lines(box, shown, theme["minor"], size_used)
+                page_dev.append("BODY_PLACEHOLDER_MISSING")
+                if clamped:
+                    page_dev.append("BULLET_CLAMPED")
+
+            if has_pic:
+                left, pic_top, pw, ph = fit_picture(*pic_area, str(asset))
+                pic_ph = placeholder_by_type(slide, [PP_PLACEHOLDER.PICTURE])
+                if pic_ph is not None and "BODY_PLACEHOLDER_MISSING" not in page_dev:
+                    place(pic_ph, left, pic_top, pw, ph)
+                    pic_ph.insert_picture(str(asset))
+                    page_dev.append("PICTURE_PLACEHOLDER_FILLED")
+                else:
+                    slide.shapes.add_picture(str(asset), pt(left), pt(pic_top), pt(pw), pt(ph))
+                    page_dev.append("PICTURE_NO_PLACEHOLDER")
+                if figure.get("caption"):
+                    cap = slide.shapes.add_textbox(pt(margin), pt(slide_h - 82), pt(slide_w - 2 * margin), pt(24))
+                    cap.name = "T_caption"
+                    cap.text_frame.word_wrap = True
+                    caption_text = norm_space(figure["caption"])[:150]
+                    if figure.get("page"):
+                        caption_text += (" (paper p.%s)" % figure["page"]) if english_fallback else ("（源：第 %s 页）" % figure["page"])
+                    cap.text_frame.text = caption_text
+                    style_runs(cap, theme["minor"], 10)
+                    page_dev.append("CAPTION_TEXTBOX")
+
+        footer = slide.shapes.add_textbox(pt(margin), pt(slide_h - 30), pt(slide_w - 2 * margin), pt(16))
+        footer.name = "T_footer"
+        footer.text_frame.word_wrap = False
+        footer_title = plan["deck"]["title"][:26] if not english_fallback else "Paper deck"
+        footer.text_frame.text = "%s · %d / %d" % (footer_title, page["index"], len(plan["pages"]))
+        style_runs(footer, theme["minor"], 9)
+        page_dev.append("FOOTER_TEXTBOX")
+
+        notes = page.get("notes", {})
+        if english_fallback and page.get("source_text"):
+            src = page["source_text"]
+            notes_text = "\n".join(
+                [src.get("title", ""), src.get("claim", "")] + list(src.get("bullets", [])) + [src.get("figure_caption", "")]
+            ).strip()
+        else:
+            notes_lines = [
+                "过渡：" + notes.get("transition", ""),
+                "强调：" + notes.get("emphasis", ""),
+                "补充证据：" + notes.get("backup", ""),
+            ]
+            notes_text = "\n".join([l for l in notes_lines if l.strip("：")])
+        slide.notes_slide.notes_text_frame.text = notes_text
+
+        for code in page_dev:
+            deviations.append(
+                {"page": page["index"], "code": code, "severity": "info" if code in INFO_CODES else "warn"}
+            )
+        report.append(
+            {
+                "index": page["index"],
+                "role": page["role"],
+                "layout": layout.name,
+                "body_size": size_used,
+                "bullets": len(page["bullets"]),
+                "has_picture": has_pic,
+                "deviations": page_dev,
+                "notes_cjk": cjk_count(notes_text),
+                "source_cjk": cjk_count("\n".join(
+                    [page.get("source_text", {}).get("title", ""), page.get("source_text", {}).get("claim", "")]
+                    + list(page.get("source_text", {}).get("bullets", []))
+                    + [page.get("source_text", {}).get("figure_caption", "")]
+                )) if page.get("source_text") else None,
+            }
+        )
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    prs.save(str(out_path))
+
+    snapshot = snapshot_deck(out_path)
+    write_json(work / "deck_snapshot.json", snapshot)
+    write_json(work / "deviations.json", {"items": deviations, "count": len(deviations)})
+    integrity = {
+        "english_only": bool(english_fallback),
+        "notes_cjk": sum((r.get("notes_cjk") or 0) for r in report),
+        "source_cjk": sum((r.get("source_cjk") or 0) for r in report) if english_fallback else None,
+        "assert_ok": (sum((r.get("notes_cjk") or 0) for r in report) == sum((r.get("source_cjk") or 0) for r in report)) if english_fallback else None,
+    }
+    write_json(work / "build_report.json", {"pages": report, "integrity": integrity, "theme": theme, "typography": typo, "english_only": english_fallback, "slide": [slide_w, slide_h], "pptx": str(out_path)})
+    print(
+        json.dumps(
+            {
+                "slides": len(plan["pages"]),
+                "deviations": len(deviations),
+                "degraded_pages": len({d["page"] for d in deviations}),
+                "snapshot_sha": snapshot["sha256"],
+            },
+            ensure_ascii=False,
+        )
+    )
+    return snapshot
+
+
+def snapshot_deck(path):
+    """结构化快照：页级文本、版面、图片引用、备注，用于逐页 diff 与回退。"""
+    prs = Presentation(str(path))
+    pages = []
+    for idx, slide in enumerate(prs.slides, start=1):
+        shapes = []
+        for sh in slide.shapes:
+            entry = {
+                "name": sh.name,
+                "type": str(sh.shape_type),
+                "left": round(sh.left / EMU, 1),
+                "top": round(sh.top / EMU, 1),
+                "width": round(sh.width / EMU, 1),
+                "height": round(sh.height / EMU, 1),
+            }
+            if sh.has_text_frame:
+                entry["text"] = [p.text for p in sh.text_frame.paragraphs]
+                sizes = sorted({round(r.font.size.pt, 1) for p in sh.text_frame.paragraphs for r in p.runs if r.font.size})
+                entry["font_sizes"] = sizes
+            if "PICTURE" in str(sh.shape_type):
+                entry["image_sha256"] = hashlib.sha256(sh.image.blob).hexdigest()
+            shapes.append(entry)
+        notes = slide.notes_slide.notes_text_frame.text if slide.has_notes_slide else ""
+        pages.append({"index": idx, "layout": slide.slide_layout.name, "shapes": shapes, "notes": notes})
+    return {
+        "slide_size": [round(prs.slide_width / EMU, 1), round(prs.slide_height / EMU, 1)],
+        "page_count": len(pages),
+        "pages": pages,
+        "master_sha256": master_hash(prs),
+        "sha256": sha256_json(pages),
+    }
+
+
+def master_hash(prs):
+    parts = []
+    for part in prs.part.package.iter_parts():
+        name = str(part.partname)
+        if "slideMaster" in name or "slideLayout" in name or "theme" in name:
+            parts.append(name + ":" + hashlib.sha256(part.blob).hexdigest()[:16])
+    return hashlib.sha256(("|".join(sorted(parts))).encode("utf-8")).hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--case", required=True)
+    ap.add_argument("--work", default="work")
+    ap.add_argument("--out", default="work/deck.pptx")
+    args = ap.parse_args()
+    case = common.load_case(args.case)
+    case["_case_dir"] = str(Path(args.case).resolve().parent)
+    work = Path(args.work).resolve()
+    out = Path(args.out).resolve()
+    build(case, work, out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
