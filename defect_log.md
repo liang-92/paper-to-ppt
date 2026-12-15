@@ -13,7 +13,7 @@
 | D1-06 | P1 | 用 `Picture with Caption` 版式导致标题压在图片上、正文溢出屏幕 | 渲染截图：标题与正文重叠，正文超出页面 | 图片页改用 `Title and Content`，正文占左 45%、图片右栏、图注固定 `slide_h-82` | 逐页渲染 `overflow_pages=[]` |
 | D1-07 | P1 | 页脚页码与章节编号被当成"页面数字"，导致全部页面 `number_bad` | `fit_report.json` 8 页全部命中 | 数字核对跳过 `T_footer`；图表公式与章节编号进白名单 | `number_bad_pages=[]` |
 | D1-08 | P2 | 长要点把句号挤到下一行（"…有关" + "。"） | 第 5 页渲染 | 建稿时按两行截断（`BULLET_CLAMPED`），截断处不切数字 | 渲染无孤行标点 |
-| D1-09 | P2 | `deviations` 里 `info` 级别的归一化动作把每页都标成 `degraded` | `result.json` 8/8 页 degraded | 偏差分 `info`/`warn`，只有 `warn` 影响页面状态 | 8 页中 4 页 `ok`，4 页仅因 `PICTURE_NO_PLACEHOLDER` 降级 |
+| D1-09 | P2 | `deviations` 里 `info` 级别的归一化动作把每页都标成 `degraded` | `result.json` 8/8 页 degraded | 偏差分 `info`/`warn`，只有 `warn` 影响页面状态 | 8 页中 3 页 `ok`，5 页 `degraded`；`warn` 偏差落在 3/4/5/6 页 |
 | D1-10 | P1 | 加密 PDF 案例契约守卫报 `page_count 小于最小值 1`，与"失败案例 0 页"自相矛盾 | `contract_guard` 输出 `result.page_count: 小于最小值 1` | 契约示例改为 `minimum: 0`；失败案例如实写 0 页 | `edge_encrypted_pdf` 通过，`status=failed`、`PDF_ENCRYPTED` |
 | D1-11 | P1 | 公式编号单独成行时不识别，理论型论文 `equations=0` | `case_theory_14p` 索引 | 增加"编号行 ↔ 同行公式行"配对，位图公式记 `kind=image` | `equations=3`，其中 `eq:3` 为 `image` |
 | D1-12 | P0 | 字体写死 Microsoft YaHei，Linux 平台无此字体，导出后整体 fallback、版面失真 | 平台侧字体名与版面 | 新增 `fonts.py` 候选链与 `DECK_FONT_BLOCK`；选中字体写 `typography`；`fit_check` 按实际字体文件度量 | 屏蔽 YaHei 后 chosen=SimHei，7 页，实测溢出 0 |
@@ -31,6 +31,12 @@
 | D1-23 | P2 | 合并页标题嵌套前缀、要点重复半句数字 | 长文第 7 页标题"结果对照：结果对照…" | `merge_page()` 统一去前缀、去截断变体、`merged_from` 记原页号 | 标题"结构与形貌 与 降解性能 与 讨论 对照"，number_check ok |
 | D1-24 | P2 | `section_coverage` 把参考文献算进分母，0.833 虚低 | 实验论文 5/6 | 分母改论证链章节，输出 `section_coverage.md` 逐条列未覆盖与排除理由 | 5/5 与 7/7，uncovered=[]，参考文献进 `excluded` |
 | D1-25 | P2 | 正文比值"1:0.4 至 1:1.2"被误判为编号标题 | 长论文章节树多出假节 | 编号标题否决 `:`/`：`/`至`/`比` | 假节消失，长论文 7/7 |
+| D1-26 | P0 | 模板自带页未删除，计划 8 页、模板 11 页会输出 19 页 | 11 页模板用例 | `deck_build.py` 建稿前清空模板 slides，记 `template_slides_removed` | 计划 8 页、模板 11 页输出 8 页；`template_slides_removed=11` |
+| D1-27 | P0 | `page_count` 用计划页数，自报 8、PDF 实际 11 仍给 `ok` | 手工把 PDF 扩到 11 页 | `make_result.py` 读最终 PDF `pdf_page_count`，不一致记 `PAGE_COUNT_MISMATCH` | 11 页 PDF → `status=partial`、`page_count=11`、失败码命中 |
+| D1-28 | P1 | 渲染器身份是 fake stub，门禁不认 | `environment.selected=office-renderer(fake_stub)` | 关闭 stub 环境变量，真实 LibreOffice 跑通；`preview.png` 从最终 PDF 首帧渲染 | `selected=libreoffice`、`renderer_is_stub=false`、`preview_ok=true` |
+| D1-29 | P1 | 导入 deck 的 result.json 只有 5 个 typography 字段，四项字号只在 import_report | 起始 deck 8p 结果 | `starting_deck.finalize()` 合并 `import_report.typography` 四项 | `deck_min=9.0`、`text_min=28.0`、`floor=13`、`pages_at_font_floor_count=0` |
+| D1-30 | P1 | `degraded_pages` 把 info 级偏差也算进去，`all_pages_degraded` 用偏差页而不是页面状态，导致 5 页 degraded / 3 页 ok 却报 8/8 全降级 | 主用例 `pages[].status` 5 degraded、`degraded_pages=8`、`all_pages_degraded=true` | result.json 分开 `degraded_pages`（只数 status=degraded）与 `deviation_pages`（任意偏差）；`all_pages_degraded = all(p.status=="degraded")`；`ALL_PAGES_DEGRADED` 只在 8/8 status 全 degraded 时出现；`PICTURE_NO_PLACEHOLDER` 归 info，表格页不再误报 `FIGURE_ASSET_MISSING`；长要点按五行的真实溢出保护 | 主用例 `status=ok`、`degraded_pages=0`、`deviation_pages=8`、`all_pages_degraded=false`、`limits=[]`；1 页 degraded 用例 false + `PAGE_DEGRADED`；8/8 用例 true + `ALL_PAGES_DEGRADED` |
+| D1-31 | P2 | 62 字要点阈值被当成版面降级判据，实际 PDF 没有溢出却标记 degraded | 第 3/8 页 `bullet_len_ok=false`，`overflow_pages=[]` | `fit_check.py` 保留 `bullet_len_advisory` 作为内容建议，`checks.ok` 只由真实几何/锚点/数字/备注/图件决定；`deck_build.clamp_bullets` 放到五行，避免长句被两行截断 | 主用例 8 页 `fit.status=ok`，`real_overflow_pages=[]`，第 3 页 103 字要点完整保留 |
 
-复测汇总：`python selftest/run_selftest.py` → `{"passed": 16, "failed": 0, "determinism": true}`。
+复测汇总：`python selftest/run_selftest.py --repeat 1` → `{"passed": 24, "failed": 0, "determinism": true}`。
 当前 P0 = 0，P1 = 0，P2 = 0。

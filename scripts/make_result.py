@@ -18,11 +18,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import common
+import source_trace
 import starting_deck
 from common import sha256_file, write_json
 
 CHAIN_KW = ("摘要", "abstract", "引言", "introduction", "前言", "方法", "method", "材料", "结果", "result", "讨论", "discussion", "结论", "conclusion")
 EXCLUDE_KW = ("参考文献", "references", "致谢", "acknowledg", "作者简介", "附录", "appendix")
+
+
+def pdf_page_count(path):
+    """最终 PDF 的实际页数；没有文件或读不了时返回 None，不用计划页数顶替。"""
+    path = Path(path)
+    if not path.exists():
+        return None
+    try:
+        import pymupdf
+
+        with pymupdf.open(str(path)) as doc:
+            return doc.page_count
+    except Exception:
+        return None
 
 
 def chain_sections(index):
@@ -294,6 +309,43 @@ def deck_font_stats(pptx_path):
         return {}
 
 
+def deck_template_stats(pptx_path):
+    """记录产物是否仍在使用模板版式/占位符，防止“纯文本框重建”被误判为模板适配。"""
+    if not pptx_path.exists():
+        return {"layout_pages": 0, "placeholder_pages": 0, "textbox_only_pages": 0, "layouts": []}
+    try:
+        from pptx import Presentation
+
+        prs = Presentation(str(pptx_path))
+        layouts = []
+        placeholder_pages = 0
+        textbox_only_pages = 0
+        for idx, slide in enumerate(prs.slides, 1):
+            ph = [s for s in slide.shapes if s.is_placeholder]
+            tb = [s for s in slide.shapes if not s.is_placeholder and s.shape_type == 17]
+            if ph:
+                placeholder_pages += 1
+            else:
+                textbox_only_pages += 1
+            layouts.append(
+                {
+                    "page": idx,
+                    "layout": slide.slide_layout.name,
+                    "placeholders": [s.placeholder_format.idx for s in ph],
+                    "placeholder_count": len(ph),
+                    "textbox_count": len(tb),
+                }
+            )
+        return {
+            "layout_pages": len(layouts),
+            "placeholder_pages": placeholder_pages,
+            "textbox_only_pages": textbox_only_pages,
+            "layouts": layouts,
+        }
+    except Exception:
+        return {"layout_pages": 0, "placeholder_pages": 0, "textbox_only_pages": 0, "layouts": []}
+
+
 def build_result(case, work):
     plan = common.read_json(work / "page_plan.json")
     index = common.read_json(work / "paper_index.json")
@@ -307,14 +359,21 @@ def build_result(case, work):
     pptx = work / "deck.pptx"
     pdf = work / "deck.pdf"
     font_metrics = deck_font_stats(pptx)
-    pdf_ok = bool(pdf_report and pdf_report.get("ok") and pdf.exists())
+    template_stats = deck_template_stats(pptx)
+    pdf_pages = pdf_page_count(pdf)
+    pdf_ok = bool(pdf_report and pdf_report.get("ok") and pdf.exists() and pdf_pages is not None)
 
     emap_pages = {p["index"]: p for p in emap["pages"]}
     fit_pages = {p["index"]: p for p in fit["pages"]}
     dev_pages = {}
+    all_dev_pages = {}
     for item in deviations["items"]:
+        all_dev_pages.setdefault(item["page"], []).append(item["code"])
         if item.get("severity", "warn") == "warn":
             dev_pages.setdefault(item["page"], []).append(item["code"])
+    deviation_pages = sorted(all_dev_pages)
+    warn_pages = sorted(dev_pages)
+    info_only_pages = sorted(set(deviation_pages) - set(warn_pages))
 
     pages = []
     for page in plan["pages"]:
@@ -345,14 +404,26 @@ def build_result(case, work):
                     "figure_caption": (page.get("figure") or {}).get("caption"),
                 },
                 "deviations": dev_pages.get(pid, []),
+                "deviation_codes": all_dev_pages.get(pid, []),
             }
         )
+
+    degraded_page_indexes = sorted(p["index"] for p in pages if p["status"] == "degraded")
+    all_pages_degraded = bool(pages) and all(p["status"] == "degraded" for p in pages)
 
     failures = []
     for f in index.get("failures", []):
         failures.append(f)
     if not pdf_ok:
         failures.append({"code": "PDF_NOT_RENDERED", "detail": "未找到可用渲染器，未生成 PDF"})
+    page_count = pdf_pages if pdf_pages is not None else len(pages)
+    if pdf_pages is not None and pdf_pages != len(pages):
+        failures.append(
+            {
+                "code": "PAGE_COUNT_MISMATCH",
+                "detail": "计划 %d 页，最终 PDF 实际 %d 页" % (len(pages), pdf_pages),
+            }
+        )
     for pid in fit["summary"]["overflow_pages"]:
         failures.append({"code": "TEXT_OVERFLOW", "detail": "第%d页文本框溢出" % pid})
     for pid in emap["global"]["unbound_pages"]:
@@ -363,9 +434,27 @@ def build_result(case, work):
         limits.append("NO_RENDERER")
     if index["paper"].get("layout") == "two_column":
         limits.append("TWO_COLUMN_LAYOUT_ORDER_APPROXIMATE")
+    if all_pages_degraded:
+        limits.append("ALL_PAGES_DEGRADED")
+        failures.append(
+            {
+                "code": "ALL_PAGES_DEGRADED",
+                "detail": "%d/%d 页 pages[].status=degraded；全部页面都有真实版面降级，偏差明细见 deviations.json"
+                % (len(degraded_page_indexes), len(pages)),
+            }
+        )
+    elif degraded_page_indexes:
+        failures.append(
+            {
+                "code": "PAGE_DEGRADED",
+                "detail": "%d/%d 页 pages[].status=degraded：第 %s 页；未达到全部页面降级"
+                % (len(degraded_page_indexes), len(pages), "、".join(str(i) for i in degraded_page_indexes)),
+            }
+        )
 
     build = common.read_json(work / "build_report.json") if (work / "build_report.json").exists() else {}
-    typography = build.get("typography") or {}
+    import_report = common.read_json(work / "import_report.json") if (work / "import_report.json").exists() else {}
+    typography = build.get("typography") or (import_report or {}).get("typography") or {}
     if typography.get("fallback_reason"):
         limits.append("FONT_FALLBACK:%s" % typography.get("fallback_reason"))
     if typography.get("cjk_ok") is False:
@@ -389,6 +478,7 @@ def build_result(case, work):
     sections = [s for s in index.get("sections", []) if len(s.get("text", "")) >= 30]
     cited = {a for p in plan["pages"] for a in p.get("anchor_ids", []) if a.startswith("sec:")}
     cov_report = coverage_report(index, plan, work)
+    source_report = source_trace.build(index, plan, emap)
     section_coverage = cov_report["section_coverage"]
     table_report = common.read_json(work / "table_check.json") if (work / "table_check.json").exists() else {}
     for pid in table_report.get("overflow_pages", []) or []:
@@ -411,6 +501,8 @@ def build_result(case, work):
     if integrity.get("english_only") and not integrity.get("assert_ok"):
         failures.append({"code": "NOTES_SOURCE_MISMATCH", "detail": "备注汉字数 != 原文汉字数"})
 
+    if not source_report["summary"]["pass"]:
+        failures.append({"code": "SOURCE_TRACE_INCOMPLETE", "detail": "页面来源、数字逐字或图号回指未全部通过，详见 page_sources/number_check/figure_refs"})
     hard_fail = any(f["code"] in ("PDF_ENCRYPTED", "PDF_LIB_MISSING", "NO_SECTION") for f in failures)
     status = "failed" if hard_fail or not pptx.exists() else ("partial" if (not pdf_ok or failures) else "ok")
     conflict_report = common.read_json(work / "conflicts.json") if (work / "conflicts.json").exists() else {}
@@ -421,8 +513,35 @@ def build_result(case, work):
         "status": status,
         "pptx_path": str(pptx) if pptx.exists() else None,
         "pdf_path": str(pdf) if pdf_ok else None,
-        "page_count": len(pages),
+        "preview_path": pdf_report.get("preview_png") if pdf_ok and pdf_report else None,
+        "preview_ok": bool(pdf_report and pdf_report.get("preview_ok")),
+        "page_count": page_count,
+        "pdf_page_count": pdf_pages,
+        "page_count_source": "pdf" if pdf_pages is not None else "plan",
+        "template_slides_removed": build.get("template_slides_removed"),
+        "degraded_pages": len(degraded_page_indexes),
+        "degraded_page_indexes": degraded_page_indexes,
+        "deviation_pages": len(deviation_pages),
+        "deviation_page_indexes": deviation_pages,
+        "warn_pages": len(warn_pages),
+        "warn_page_indexes": warn_pages,
+        "info_only_page_indexes": info_only_pages,
+        "all_pages_degraded": all_pages_degraded,
+        "template_layout_pages": template_stats.get("layout_pages", 0),
+        "template_placeholder_pages": template_stats.get("placeholder_pages", 0),
+        "template_textbox_only_pages": template_stats.get("textbox_only_pages", 0),
+        "template_layouts": template_stats.get("layouts", []),
         "pages": pages,
+        "page_sources": source_report["pages"],
+        "number_check": source_report["summary"],
+        "figure_refs": {
+            "summary": {
+                "total": source_report["summary"]["figure_refs_total"],
+                "resolved": source_report["summary"]["figure_refs_resolved"],
+                "pass_rate": source_report["summary"]["figure_ref_pass_rate"],
+            },
+            "items": [r for p in source_report["pages"] for r in p.get("figure_refs", [])] + source_report.get("section_figure_refs", []),
+        },
         "artifacts": {
             "paper_index": str(work / "paper_index.json"),
             "page_plan": str(work / "page_plan.json"),
@@ -431,6 +550,7 @@ def build_result(case, work):
             "deck_snapshot": str(work / "deck_snapshot.json"),
             "fit_report": str(work / "fit_report.json"),
             "deviations": str(work / "deviations.json"),
+            "preview": pdf_report.get("preview_png") if pdf_report else None,
         },
         "failures": failures,
         "uncertainties": uncertainties,
@@ -453,6 +573,7 @@ def build_result(case, work):
             "point_coverage_detail": common.read_json(work / "section_coverage_points.json"),
             "content_complete": cov_report["point_coverage"] >= 0.9,
             "content_pages": emap["global"]["content_pages"],
+            "source_trace": source_report["summary"],
         },
         "typography": {
             "requested": typography.get("requested"),

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -269,6 +270,208 @@ def capability_checks(fixtures, out):
     return items
 
 
+def page_count_checks(fixtures, out):
+    """模板 11 页、计划 8 页：产物只能有 8 页；PDF 实际 11 页时必须 partial。"""
+    from pptx import Presentation
+
+    base = out / "page_count"
+    base.mkdir(parents=True, exist_ok=True)
+    template = base / "template_11p.pptx"
+    prs = Presentation(str(fixtures / "template.pptx"))
+    layout = prs.slide_layouts[1]
+    for idx in range(11):
+        slide = prs.slides.add_slide(layout)
+        if slide.shapes.title is not None:
+            slide.shapes.title.text = "模板示例页 %d" % (idx + 1)
+        body = next((ph for ph in slide.placeholders if ph.placeholder_format.idx == 1), None)
+        if body is not None:
+            body.text_frame.text = "模板自带内容，不应带入产物"
+    prs.save(str(template))
+
+    case = common.read_json(fixtures / "cases" / "case_exp_8p.json")
+    case["case_id"] = "page_count_template_11p"
+    case["template"] = str(template)
+    case["deck"]["target_pages"] = 8
+    case["deck"]["max_pages"] = 12
+    case_path = base / "case_template_11p.json"
+    write_json(case_path, case)
+
+    work = base / "work"
+    rc, summary, elapsed = run(case_path, work, None, False)
+    result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+    normal = (
+        rc == 0
+        and summary.get("guard") is True
+        and result.get("status") in ("ok", "partial")
+        and result.get("page_count") == 8
+        and result.get("pdf_page_count") == 8
+        and result.get("page_count_source") == "pdf"
+        and result.get("template_slides_removed") == 11
+        and result.get("all_pages_degraded") is False
+        and "ALL_PAGES_DEGRADED" not in result.get("limits", [])
+        and result.get("template_layout_pages") == 8
+        and result.get("template_placeholder_pages") == 8
+        and result.get("template_textbox_only_pages") == 0
+    )
+
+    mismatch_dir = base / "mismatch"
+    if mismatch_dir.exists():
+        shutil.rmtree(mismatch_dir)
+    shutil.copytree(work, mismatch_dir)
+    import pymupdf
+
+    src = pymupdf.open(str(mismatch_dir / "deck.pdf"))
+    padded = pymupdf.open()
+    padded.insert_pdf(src)
+    for _ in range(3):
+        padded.new_page(width=src[0].rect.width, height=src[0].rect.height)
+    padded.save(str(mismatch_dir / "deck_11p.pdf"))
+    src.close()
+    padded.close()
+    (mismatch_dir / "deck_11p.pdf").replace(mismatch_dir / "deck.pdf")
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "make_result.py"), "--case", str(case_path), "--work", str(mismatch_dir), "--out", str(mismatch_dir / "result.json")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    mismatch = common.read_json(mismatch_dir / "result.json") if (mismatch_dir / "result.json").exists() else {}
+    mismatch_codes = {f.get("code") for f in mismatch.get("failures", [])}
+    mismatch_ok = mismatch.get("status") == "partial" and mismatch.get("page_count") == 11 and "PAGE_COUNT_MISMATCH" in mismatch_codes
+    return {
+        "check": "page_count:template_11p",
+        "ok": bool(normal and mismatch_ok),
+        "detail": {
+            "planned_pages": result.get("page_count"),
+            "pdf_pages": result.get("pdf_page_count"),
+            "page_count_source": result.get("page_count_source"),
+            "template_slides_removed": result.get("template_slides_removed"),
+            "normal_status": result.get("status"),
+            "degraded_pages": result.get("degraded_pages"),
+            "all_pages_degraded": result.get("all_pages_degraded"),
+            "template_layout_pages": result.get("template_layout_pages"),
+            "template_placeholder_pages": result.get("template_placeholder_pages"),
+            "template_textbox_only_pages": result.get("template_textbox_only_pages"),
+            "normal_limits": result.get("limits"),
+            "mismatch_status": mismatch.get("status"),
+            "mismatch_page_count": mismatch.get("page_count"),
+            "mismatch_codes": sorted(mismatch_codes),
+            "seconds": elapsed,
+        },
+    }
+
+
+def page_status_semantics_check(fixtures, out):
+    """真实版面用例：1 页缺正文占位符 vs 8/8 页缺正文占位符，验证状态聚合。"""
+    from pptx import Presentation
+    from pptx.enum.shapes import PP_PLACEHOLDER
+
+    base = out / "page_status_semantics"
+    if base.exists():
+        shutil.rmtree(base)
+    base.mkdir(parents=True, exist_ok=True)
+
+    def strip_placeholder(layout, types):
+        for shape in list(layout.shapes):
+            try:
+                ph_type = shape.placeholder_format.type
+            except (AttributeError, ValueError):
+                continue
+            if ph_type in types:
+                shape.element.getparent().remove(shape.element)
+
+    one_template = base / "template_cover_no_subtitle.pptx"
+    prs = Presentation(str(fixtures / "template.pptx"))
+    strip_placeholder(prs.slide_layouts[0], (PP_PLACEHOLDER.SUBTITLE,))
+    prs.save(str(one_template))
+
+    all_template = base / "template_no_body_no_subtitle.pptx"
+    prs = Presentation(str(fixtures / "template_no_body.pptx"))
+    strip_placeholder(prs.slide_layouts[0], (PP_PLACEHOLDER.SUBTITLE,))
+    prs.save(str(all_template))
+
+    source = common.read_json(fixtures / "cases" / "case_exp_8p.json")
+    variants = [
+        ("one_degraded", one_template),
+        ("all_degraded", all_template),
+    ]
+    checks = []
+    for tag, template in variants:
+        case = dict(source)
+        case["case_id"] = "page_status_%s" % tag
+        case["template"] = str(template)
+        case_path = base / ("case_%s.json" % tag)
+        write_json(case_path, case)
+        work = base / tag / "work"
+        rc, summary, elapsed = run(case_path, work, None, False)
+        result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+        codes = {f.get("code") for f in result.get("failures", [])}
+        pages = result.get("pages", [])
+        degraded = [p["index"] for p in pages if p.get("status") == "degraded"]
+        detail = {
+            "status": result.get("status"),
+            "page_count": result.get("page_count"),
+            "degraded_pages": result.get("degraded_pages"),
+            "degraded_page_indexes": degraded,
+            "deviation_pages": result.get("deviation_pages"),
+            "all_pages_degraded": result.get("all_pages_degraded"),
+            "limits": result.get("limits"),
+            "failure_codes": sorted(codes),
+            "seconds": elapsed,
+        }
+        if tag == "one_degraded":
+            ok = (
+                rc == 0
+                and summary.get("guard") is True
+                and result.get("degraded_pages") == 1
+                and degraded == [1]
+                and result.get("all_pages_degraded") is False
+                and "ALL_PAGES_DEGRADED" not in (result.get("limits") or [])
+                and "ALL_PAGES_DEGRADED" not in codes
+                and "PAGE_DEGRADED" in codes
+                and result.get("status") == "partial"
+            )
+        else:
+            ok = (
+                rc == 0
+                and summary.get("guard") is True
+                and result.get("degraded_pages") == 8
+                and degraded == list(range(1, 9))
+                and result.get("all_pages_degraded") is True
+                and "ALL_PAGES_DEGRADED" in (result.get("limits") or [])
+                and "ALL_PAGES_DEGRADED" in codes
+                and result.get("status") == "partial"
+            )
+        checks.append(
+            {
+                "check": "page_status:%s" % tag,
+                "ok": bool(ok),
+                "detail": detail,
+            }
+        )
+    return checks
+
+
+def import_typography_check(fixtures, out):
+    """起始 deck 导入后，四项字号必须进 result.json，而不是只留在 import_report。"""
+    work = out / "import_typography"
+    rc, summary, elapsed = run(fixtures / "cases" / "case_starting_deck_8p.json", work, None, False)
+    result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+    typo = result.get("typography") or {}
+    expected = {
+        "deck_min_font_pt": 9.0,
+        "text_min_font_pt": 28.0,
+        "font_floor_pt": 13,
+        "pages_at_font_floor_count": 0,
+    }
+    actual = {k: typo.get(k) for k in expected}
+    return {
+        "check": "typography:starting_deck_result",
+        "ok": bool(rc == 0 and summary.get("guard") is True and result.get("status") == "ok" and actual == expected),
+        "detail": {"expected": expected, "actual": actual, "status": result.get("status"), "seconds": elapsed},
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixtures", default="selftest/_fixtures")
@@ -363,6 +566,15 @@ def main():
         report["edge"].append(expect)
 
     report["checks"] = checks
+    page_check = page_count_checks(fixtures, out)
+    checks.append(page_check)
+    report["page_count_case"] = page_check
+    status_checks = page_status_semantics_check(fixtures, out)
+    checks.extend(status_checks)
+    report["page_status_cases"] = status_checks
+    typo_check = import_typography_check(fixtures, out)
+    checks.append(typo_check)
+    report["typography_case"] = typo_check
     report["capabilities"] = capability_checks(fixtures, out)
     checks.extend(report["capabilities"])
     report["passed"] = len([c for c in checks if c["ok"]])

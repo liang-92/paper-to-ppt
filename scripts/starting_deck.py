@@ -509,6 +509,8 @@ def finalize(case, work):
     overflow = common.read_json(work / "pdf_overflow.json") if (work / "pdf_overflow.json").exists() else {}
     pdf = work / "deck.pdf"
     pdf_ok = bool(pdf_report.get("ok") and pdf.exists())
+    pdf_pages = pdf_report.get("pages") if pdf_ok else None
+    page_count = pdf_pages if pdf_pages is not None else len(pages)
     fit_pages = {p["index"]: p for p in fit.get("pages", [])}
     pages = []
     failures = []
@@ -535,6 +537,8 @@ def finalize(case, work):
         failures.append({"code": "PAGE_LOSS", "detail": "导入前后页数不一致"})
     if not pdf_ok:
         failures.append({"code": "PDF_NOT_RENDERED", "detail": "未找到可用渲染器，未生成 PDF"})
+    if pdf_pages is not None and pdf_pages != len(pages):
+        failures.append({"code": "PAGE_COUNT_MISMATCH", "detail": "计划 %d 页，最终 PDF 实际 %d 页" % (len(pages), pdf_pages)})
     limits = []
     if not pdf_ok:
         limits.append("NO_RENDERER")
@@ -542,13 +546,19 @@ def finalize(case, work):
         limits.append("CONTENT_SIGNATURE_CHANGED")
     environment = pdf_report.get("environment") or {}
     status = "failed" if any(f["code"] in ("CONTENT_SIGNATURE_CHANGED", "PAGE_LOSS") for f in failures) else ("partial" if failures else "ok")
+    import_typography = report.get("typography") or {}
+    build_meta = common.read_json(work / "build_report.json") if (work / "build_report.json").exists() else {}
     result = {
         "case_id": case["case_id"],
         "task": case.get("task", "paper_to_ppt"),
         "status": status,
         "pptx_path": str(work / "deck.pptx") if (work / "deck.pptx").exists() else None,
         "pdf_path": str(pdf) if pdf_ok else None,
-        "page_count": len(pages),
+        "preview_path": pdf_report.get("preview_png") if pdf_ok else None,
+        "preview_ok": bool(pdf_report.get("preview_ok")),
+        "page_count": page_count,
+        "pdf_page_count": pdf_pages,
+        "page_count_source": "pdf" if pdf_pages is not None else "plan",
         "pages": pages,
         "artifacts": {
             "paper_index": str(work / "paper_index.json"),
@@ -557,6 +567,7 @@ def finalize(case, work):
             "deck_snapshot": str(work / "deck_snapshot.json"),
             "fit_report": str(work / "fit_report.json"),
             "import_report": str(work / "import_report.json"),
+            "preview": pdf_report.get("preview_png"),
         },
         "failures": failures,
         "uncertainties": ["导入模式保留原 deck 内容，只改版式与页序"] if not failures else [],
@@ -564,11 +575,18 @@ def finalize(case, work):
         "versions": [],
         "evidence": {"coverage": 1.0, "mode": "starting_deck", "content_signature_pass": report.get("content_signature_pass")},
         "typography": {
-            "requested": (common.read_json(work / "build_report.json").get("requested") if (work / "build_report.json").exists() else None),
-            "chosen": (common.read_json(work / "build_report.json").get("chosen") if (work / "build_report.json").exists() else None),
-            "cjk_ok": True,
+            "requested": build_meta.get("requested") or import_typography.get("requested"),
+            "chosen": build_meta.get("chosen") or import_typography.get("chosen"),
+            "available": build_meta.get("available", import_typography.get("available")),
+            "cjk_ok": build_meta.get("cjk_ok", import_typography.get("cjk_ok", True)),
             "english_only": False,
             "content_integrity": {"notes_cjk": 0, "source_cjk": 0, "assert_ok": True},
+            "font_floor_pt": import_typography.get("font_floor_pt"),
+            "deck_min_font_pt": import_typography.get("deck_min_font_pt"),
+            "text_min_font_pt": import_typography.get("text_min_font_pt"),
+            "caption_min_font_pt": import_typography.get("caption_min_font_pt"),
+            "pages_at_font_floor": import_typography.get("pages_at_font_floor", []),
+            "pages_at_font_floor_count": import_typography.get("pages_at_font_floor_count", 0),
         },
         "overflow": {
             "estimated_pages": fit.get("summary", {}).get("overflow_pages", []),

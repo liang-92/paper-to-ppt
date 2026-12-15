@@ -1,0 +1,117 @@
+{
+  "case_id": "evidence_v0.7.0",
+  "main_case": {
+    "status": "ok",
+    "page_count": 8,
+    "pdf_page_count": 8,
+    "page_count_source": "pdf",
+    "preview_ok": true,
+    "degraded_pages": 0,
+    "degraded_page_indexes": [],
+    "deviation_pages": 8,
+    "deviation_page_indexes": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "warn_pages": 0,
+    "warn_page_indexes": [],
+    "all_pages_degraded": false,
+    "template_layout_pages": 8,
+    "template_placeholder_pages": 8,
+    "template_textbox_only_pages": 0,
+    "limits": [],
+    "failure_codes": [],
+    "pages": {
+      "status_ok": 8,
+      "status_degraded": 0
+    }
+  },
+  "typography_case": {
+    "status": "ok",
+    "page_count": 8,
+    "pdf_page_count": 8,
+    "page_count_source": "pdf",
+    "preview_ok": true,
+    "typography": {
+      "deck_min_font_pt": 9.0,
+      "text_min_font_pt": 28.0,
+      "font_floor_pt": 13,
+      "pages_at_font_floor_count": 0
+    }
+  },
+  "page_count_case": {
+    "planned": 8,
+    "pdf": 8,
+    "status": "ok",
+    "template_slides_removed": 11,
+    "degraded_pages": 0,
+    "deviation_pages": 8,
+    "all_pages_degraded": false,
+    "template_layout_pages": 8,
+    "template_placeholder_pages": 8,
+    "template_textbox_only_pages": 0,
+    "limits": []
+  },
+  "page_count_mismatch": {
+    "status": "partial",
+    "page_count": 11,
+    "pdf_page_count": 11,
+    "planned_page_count": 8,
+    "failure_codes": [
+      "PAGE_COUNT_MISMATCH"
+    ]
+  },
+  "page_status_cases": {
+    "one_degraded": {
+      "status": "partial",
+      "page_count": 8,
+      "degraded_pages": 1,
+      "degraded_page_indexes": [1],
+      "all_pages_degraded": false,
+      "limits": [],
+      "failure_codes": ["PAGE_DEGRADED"]
+    },
+    "all_degraded": {
+      "status": "partial",
+      "page_count": 8,
+      "degraded_pages": 8,
+      "degraded_page_indexes": [1, 2, 3, 4, 5, 6, 7, 8],
+      "all_pages_degraded": true,
+      "limits": ["ALL_PAGES_DEGRADED"],
+      "failure_codes": ["ALL_PAGES_DEGRADED"]
+    }
+  },
+  "renderer": {
+    "selected": "libreoffice",
+    "renderer_is_stub": false
+  },
+  "source_trace": {
+    "bullets_context": 1,
+    "bullets_mapped": 24,
+    "bullets_total": 25,
+    "citation_numbers": 12,
+    "figure_ref_pass_rate": 1.0,
+    "figure_refs_resolved": 4,
+    "figure_refs_total": 4,
+    "figures_bound": 4,
+    "figures_total": 4,
+    "missing_numbers": [],
+    "number_pass_rate": 1.0,
+    "numbers_total": 45,
+    "numbers_verbatim": 45,
+    "pages": 8,
+    "pass": true,
+    "unmapped_bullets": []
+  },
+  "figure_refs": {
+    "pass_rate": 1.0,
+    "resolved": 4,
+    "total": 4
+  }
+}

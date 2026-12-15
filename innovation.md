@@ -22,7 +22,7 @@
   分 `info`（归一化动作）与 `warn`（真实降级，影响页面 `status`）。
   建稿后立即生成 `deck_snapshot.json`（页级文本、几何、图片哈希、备注、母版哈希），可逐页 diff。
 - **证据位置**：`scripts/deck_build.py` 的 `build`/`snapshot_deck`/`master_hash`；`references/template-spec.md` 偏差码表。
-  实跑证据：`selftest/_run/selftest/edge/edge_no_body_placeholder` 产出 `BODY_PLACEHOLDER_MISSING` 仍 `status=ok`；
+  实跑证据：`selftest/_run/selftest/edge/edge_no_body_placeholder` 产出 `BODY_PLACEHOLDER_MISSING`，8 页中第 2–8 页共 7 页 `status=degraded`（封面仍用模板副标题），`degraded_pages=7`、`deviation_pages=8`、`all_pages_degraded=false`、`status=partial`、`failure_codes=[PAGE_DEGRADED]`，不误带 `ALL_PAGES_DEGRADED`；
   `edge_missing_font` 的 `pdf_report.json` 记录实际替换字体 `Calibri`，未崩版。
 - **边界**：模板用图形组合伪造文本框时不识别，会走 `BODY_PLACEHOLDER_MISSING` 降级路径。
 

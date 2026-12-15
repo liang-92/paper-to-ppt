@@ -274,6 +274,22 @@ def environment(selected=None, attempts=None):
     }
 
 
+def render_preview(pdf_path, png_path, dpi=120):
+    """从最终 PDF 第一页渲染 PNG 预览；失败不伪造。"""
+    try:
+        import pymupdf
+    except ImportError:
+        import fitz as pymupdf
+    try:
+        doc = pymupdf.open(str(pdf_path))
+        pix = doc[0].get_pixmap(dpi=dpi, alpha=False)
+        pix.save(str(png_path))
+        doc.close()
+        return True
+    except Exception:
+        return False
+
+
 def analyze(pdf_path):
     try:
         import pymupdf
@@ -318,6 +334,8 @@ def main():
         return 3
 
     info = analyze(pdf_path)
+    preview_path = pdf_path.with_name("preview.png")
+    preview_ok = render_preview(pdf_path, preview_path)
     payload = {
         "ok": True,
         "method": method,
@@ -327,6 +345,8 @@ def main():
         "images_per_page": info["images_per_page"],
         "overflow_blocks": info["overflow"],
         "pdf_sha256": common.sha256_file(pdf_path),
+        "preview_png": str(preview_path) if preview_ok else None,
+        "preview_ok": preview_ok,
         "environment": env,
     }
     write_json(report_path, payload)

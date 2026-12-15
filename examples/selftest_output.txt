@@ -1,0 +1,40 @@
+# A 自测输出（出包工作区实测，命令按包根执行）
+
+说明：`selftest/_run/point_a_fix` 是出包工作区的运行目录，包内 `examples/source_trace.md` 与
+`examples/result_evidence.json` 是同一轮输出的脱敏副本。命令本身不依赖包外绝对路径。
+
+$ python scripts/source_trace.py --work selftest/_run/point_a_fix
+{"pages": 8, "bullets_total": 25, "bullets_mapped": 24, "bullets_context": 1, "numbers_total": 45, "numbers_verbatim": 45, "number_pass_rate": 1.0, "citation_numbers": 12, "figures_total": 4, "figures_bound": 4, "figure_refs_total": 4, "figure_refs_resolved": 4, "figure_ref_pass_rate": 1.0, "unmapped_bullets": [], "missing_numbers": [], "pass": true}
+
+$ python selftest/figure_ref_test.py --work selftest/_run/point_a_fix
+{"injected": true, "source": "3.3 节正文", "phrase": "如图 3 所示", "refs": [{"number": "3", "source_section": "sec:3", "source_section_title": "3 结果与讨论", "source_page": 1, "ref_text": "丙醇与 EDTA-2Na 的抑制幅度分别为 18.7% 与 11.5%。如图 3 所示，3次循环后降解率为 91.3%，ICP-MS 测得钛溶出量低于 ", "target_anchor": "fig:3", "deck_pages": [6], "resolved": true}], "resolved": true, "target_page": 6, "target_anchor": "fig:3"}
+
+$ python scripts/make_result.py --case selftest/_fixtures/cases/case_exp_8p.json --work selftest/_run/point_a_fix
+status=ok pages=8 pdf=true
+
+结论：页面来源 8/8，要点 24/25（另 1 条封面受众上下文），数字 45/45，图表 4/4，图注回指 4/4，句内“如图 3 所示”1/1；`pass=true`。主用例 `status=ok`、`degraded_pages=0`、`deviation_pages=8`、`all_pages_degraded=false`、`limits=[]`。
+
+$ python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/selftest_v076 --repeat 1
+{"passed": 24, "failed": 0, "determinism": true}
+
+# 本轮 v0.7.0 复核（真实 LibreOffice，未设置 OFFICE_RENDERER / OFFICE_RENDERER_STUB）
+
+typography:starting_deck_result
+{"check":"typography:starting_deck_result","ok":true,"detail":{"expected":{"deck_min_font_pt":9.0,"text_min_font_pt":28.0,"font_floor_pt":13,"pages_at_font_floor_count":0},"actual":{"deck_min_font_pt":9.0,"text_min_font_pt":28.0,"font_floor_pt":13,"pages_at_font_floor_count":0},"status":"ok"}}
+
+page_count:template_11p
+{"check":"page_count:template_11p","ok":true,"detail":{"planned_pages":8,"pdf_pages":8,"page_count_source":"pdf","template_slides_removed":11,"normal_status":"ok","normal_limits":[],"degraded_pages":0,"all_pages_degraded":false,"template_layout_pages":8,"template_placeholder_pages":8,"template_textbox_only_pages":0,"mismatch_status":"partial","mismatch_page_count":11,"mismatch_codes":["PAGE_COUNT_MISMATCH"]}}
+
+page_status:one_degraded
+{"check":"page_status:one_degraded","ok":true,"detail":{"status":"partial","page_count":8,"degraded_pages":1,"degraded_page_indexes":[1],"deviation_pages":8,"all_pages_degraded":false,"limits":[],"failure_codes":["PAGE_DEGRADED"]}}
+
+page_status:all_degraded
+{"check":"page_status:all_degraded","ok":true,"detail":{"status":"partial","page_count":8,"degraded_pages":8,"degraded_page_indexes":[1,2,3,4,5,6,7,8],"deviation_pages":8,"all_pages_degraded":true,"limits":["ALL_PAGES_DEGRADED"],"failure_codes":["ALL_PAGES_DEGRADED"]}}
+
+main case result.json（case_exp_8p）
+{"status":"ok","page_count":8,"pdf_page_count":8,"page_count_source":"pdf","preview_ok":true,"degraded_pages":0,"degraded_page_indexes":[],"deviation_pages":8,"deviation_page_indexes":[1,2,3,4,5,6,7,8],"warn_pages":0,"all_pages_degraded":false,"template_layout_pages":8,"template_placeholder_pages":8,"template_textbox_only_pages":0,"limits":[],"failures":[],"environment":{"selected":"libreoffice","renderer_is_stub":false}}
+
+typography case result.json（starting_deck 8p）
+{"deck_min_font_pt":9.0,"text_min_font_pt":28.0,"font_floor_pt":13,"pages_at_font_floor_count":0}
+
+note: 24 = 原 20 项 + page_count:template_11p + typography:starting_deck_result + page_status:one_degraded + page_status:all_degraded。

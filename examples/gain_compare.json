@@ -1,0 +1,34 @@
+{
+  "case_id": "case_exp_8p",
+  "method": {
+    "without_skill": "确定性 naive 基线：摘要按句切块直接贴页，无锚点、无备注、无长度控制，图位放灰色占位块",
+    "with_skill": "paper-to-ppt 主路径：论文索引、页计划、证据映射、长度控制、备注生成、图注绑定",
+    "controlled": ["同一篇论文", "同一模板", "同一页数上限 12", "同一套溢出与数字检查器"],
+    "caveat": "这是可复现的 naive 基线对照，不是同一 LLM 提示词切换 Skill 的 A/B；本机没有模型接口，不伪造同提示词输出"
+  },
+  "without_skill": {
+    "pages": 2,
+    "page_evidence_coverage": 0.0,
+    "number_traceable_rate": 0.0,
+    "notes_valid_rate": 0.0,
+    "overflow_rate": 0.0,
+    "avg_chars_per_page": 213.0
+  },
+  "with_skill": {
+    "pages": 8,
+    "page_evidence_coverage": 1.0,
+    "number_traceable_rate": 1.0,
+    "notes_valid_rate": 1.0,
+    "overflow_rate": 0.0,
+    "avg_chars_per_page": 126.2
+  },
+  "delta": {
+    "pages": 6,
+    "page_evidence_coverage": 1.0,
+    "number_traceable_rate": 1.0,
+    "notes_valid_rate": 1.0,
+    "overflow_rate": 0.0,
+    "avg_chars_per_page": -86.8
+  },
+  "source": "selftest/_run/point_a/gain_report.json 的脱敏副本；pptx 哈希与原始报告一致，路径改为包内相对名"
+}

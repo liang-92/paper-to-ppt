@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -10,7 +11,12 @@ from pptx import Presentation
 from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "selftest" / "_fixtures" / "starting_deck"
+AP = argparse.ArgumentParser()
+AP.add_argument("--out-dir", default=str(ROOT / "selftest" / "_fixtures" / "starting_deck"))
+AP.add_argument("--case-path", default=str(ROOT / "selftest" / "_fixtures" / "cases" / "case_starting_deck_8p.json"))
+ARGS = AP.parse_args()
+OUT = Path(ARGS.out_dir)
+CASE_PATH = Path(ARGS.case_path)
 OUT.mkdir(parents=True, exist_ok=True)
 
 TITLES = [
@@ -67,8 +73,8 @@ prs.save(str(out))
 case = {
     "case_id": "case_starting_deck_8p",
     "task": "paper_to_ppt",
-    "paper": str((ROOT / "selftest" / "_fixtures" / "papers" / "experimental.pdf").resolve()),
-    "template": str((ROOT / "selftest" / "_fixtures" / "template.pptx").resolve()),
+    "paper": str((OUT.parent / "papers" / "experimental.pdf").resolve()),
+    "template": str((OUT.parent / "template.pptx").resolve()),
     "starting_deck": str(out.resolve()),
     "deck": {
         "max_pages": 8,
@@ -81,7 +87,8 @@ case = {
     },
     "venue": "课题组组会",
 }
-(ROOT / "selftest" / "_fixtures" / "cases" / "case_starting_deck_8p.json").write_text(
+CASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+CASE_PATH.write_text(
     json.dumps(case, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
 )
 print(str(out))

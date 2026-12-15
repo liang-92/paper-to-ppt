@@ -99,6 +99,6 @@ python scripts/compliance_check.py --root . [--exclude selftest/_run]
 |---|---|---|
 | `PDF_ENCRYPTED` | PDF 有密码 | 传 `paper_password`，否则按失败交付 |
 | 图件为 `missing` | 图注上方区域空白或图在下一页 | 该图不进证据页，用表与章节补；`failures` 有记录 |
-| 页面 `degraded` 且带 `PICTURE_NO_PLACEHOLDER` | 模板无图片占位符 | 属预期降级，已在 `deviations.json` 记录 |
+| 页面 `ok` 且带 `PICTURE_NO_PLACEHOLDER` | 模板无图片占位符 | 属 info 级归一化，不置 degraded；已在 `deviations.json` 记录 |
 | `number_bad_pages` 非空 | 页面数字未出现在锚点原文 | 检查是否手写了论文里没有的数字；禁止补数 |
 | `NO_RENDERER` | 机器无 PowerPoint/LibreOffice | 仍需交付 pptx；PDF 由有 Office 的机器补导出 |

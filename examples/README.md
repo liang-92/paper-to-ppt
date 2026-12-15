@@ -20,13 +20,13 @@ python scripts/page_plan.py    --case case.json --work work --index work/paper_i
 # {"pages": 8, "budget": 12, "evidence_pages": 4, "coverage": 1.0, "unbound_pages": 0, "dropped_bullets": 9}
 
 python scripts/deck_build.py   --case case.json --work work --out work/deck.pptx
-# {"slides": 8, "deviations": 26, "degraded_pages": 8, "snapshot_sha": "..."}
+# {"slides": 8, "deviations": 22, "deviation_pages": 8, "degraded_pages": 0, "warn_pages": 0, "snapshot_sha": "..."}
 
 python scripts/pdf_export.py   --pptx work/deck.pptx --pdf work/deck.pdf --report work/pdf_report.json
-# {"ok": true, "method": "powerpoint_com", "pages": 8, "fonts": ["...MicrosoftYaHei..."], "image_pages": 3}
+# {"ok": true, "method": "libreoffice", "pages": 8, "fonts": ["...MicrosoftYaHei..."], "image_pages": 3}
 
 python scripts/fit_check.py    --work work --pdf work/pdf_report.json
-# {"pages": 8, "overflow_pages": [], "number_bad": [], "notes_bad": [], "pdf_checked": true, "status": "degraded"}
+# {"pages": 8, "overflow_pages": [], "number_bad": [], "notes_bad": [], "pdf_checked": true, "status": "ok"}
 
 python scripts/make_result.py  --case case.json --work work
 python scripts/contract_guard.py --case case.json --result work/result.json --index work/paper_index.json
@@ -52,5 +52,5 @@ python scripts/contract_guard.py --case case.json --result work/result.json --in
 ```bash
 python selftest/make_fixtures.py --out selftest/_fixtures
 python selftest/run_selftest.py  --fixtures selftest/_fixtures --out selftest/_run/selftest
-# {"passed": 7, "failed": 0, "determinism": true}
+# {"passed": 24, "failed": 0, "determinism": true}
 ```

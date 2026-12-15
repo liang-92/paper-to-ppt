@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -420,6 +421,26 @@ def main():
     build_template(out / "template_no_body.pptx", strip_body=True)
     build_template(out / "template_missing_font.pptx", font="SourceHanSerif-NotInstalled")
 
+    subprocess.run(
+        [sys.executable, str(root / "selftest" / "make_long_paper.py"), "--out", str(out / "papers" / "long.pdf")],
+        check=True,
+    )
+    subprocess.run(
+        [sys.executable, str(root / "selftest" / "make_conflict_paper.py"), "--out", str(out / "papers" / "conflict.pdf")],
+        check=True,
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(root / "selftest" / "make_conflict_paper.py"),
+            "--out",
+            str(out / "papers" / "conflict_rate.pdf"),
+            "--mode",
+            "rate",
+        ],
+        check=True,
+    )
+
     # 加密 PDF
     doc = pymupdf.open(str(out / "papers" / "review.pdf"))
     doc.save(str(out / "papers" / "review_encrypted.pdf"), encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="secret", owner_pw="owner")
@@ -489,6 +510,72 @@ def main():
             out / "cases",
         )
     )
+    cases.append(
+        make_case(
+            "papers/experimental.pdf",
+            "template.pptx",
+            "case_exp_8p",
+            {"max_pages": 12, "target_pages": 8, "lang": "zh", "audience": "group_meeting", "ratio": "16:9", "min_evidence_pages": 3},
+            out / "cases",
+        )
+    )
+    cases.append(
+        make_case(
+            "papers/experimental.pdf",
+            "template.pptx",
+            "case_exp_merge",
+            {"max_pages": 12, "lang": "zh", "audience": "group_meeting", "ratio": "16:9", "min_evidence_pages": 3, "merge_evidence": True},
+            out / "cases",
+        )
+    )
+    cases.append(
+        make_case(
+            "papers/long.pdf",
+            "template.pptx",
+            "case_long_12p",
+            {"max_pages": 12, "lang": "zh", "audience": "group_meeting", "ratio": "16:9", "min_evidence_pages": 3},
+            out / "cases",
+        )
+    )
+    cases.append(
+        make_case(
+            "papers/long.pdf",
+            "template.pptx",
+            "case_long_8p",
+            {"max_pages": 12, "target_pages": 8, "lang": "zh", "audience": "group_meeting", "ratio": "16:9", "min_evidence_pages": 3},
+            out / "cases",
+        )
+    )
+    cases.append(
+        make_case(
+            "papers/conflict.pdf",
+            "template.pptx",
+            "case_conflict",
+            {"max_pages": 8, "lang": "zh", "audience": "group_meeting", "ratio": "16:9", "min_evidence_pages": 1},
+            out / "cases",
+        )
+    )
+    cases.append(
+        make_case(
+            "papers/conflict_rate.pdf",
+            "template.pptx",
+            "case_conflict_rate",
+            {"max_pages": 8, "lang": "zh", "audience": "group_meeting", "ratio": "16:9", "min_evidence_pages": 1},
+            out / "cases",
+        )
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(root / "selftest" / "make_starting_deck.py"),
+            "--out-dir",
+            str(out / "starting_deck"),
+            "--case-path",
+            str(out / "cases" / "case_starting_deck_8p.json"),
+        ],
+        check=True,
+    )
+    cases.append(out / "cases" / "case_starting_deck_8p.json")
     print(json.dumps({"out": str(out), "cases": [p.name for p in cases]}, ensure_ascii=False))
     return 0
 

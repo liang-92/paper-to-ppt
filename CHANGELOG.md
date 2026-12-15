@@ -1,3 +1,15 @@
+## v1.4.0 / 提交包 v0.7.0（第一轮平台实测后补证）
+
+包体：49 个文本文件；包内未压缩总字节 400681（与包外 05_四件套.json 一致）。
+
+- 修复模板页残留：`deck_build.py` 建稿前删除模板自带幻灯片，`build_report.json` 记 `template_slides_removed`；计划 8 页、模板 11 页实测输出 8 页。
+- 修复页数自报：`make_result.py` 从最终 PDF 读 `pdf_page_count`，`page_count` 与 `page_count_source` 按实际写；PDF 实际页数≠计划页数记 `PAGE_COUNT_MISMATCH`，`status=partial`。
+- 修复渲染身份：真实 LibreOffice 跑通，`environment.selected=libreoffice`、`renderer_is_stub=false`；新增 `preview.png` 与 `preview_ok`，不再把 fake stub 当真实预览。
+- 自测新增“计划 8 页、模板 11 页”和“PDF 11 页、计划 8 页”两段；新增 1 页 degraded 与 8/8 真 degraded 两个状态聚合用例，A 全量 24/0。
+- 修正 `degraded_pages` 口径：只数 `pages[].status=degraded`；任意偏差另记 `deviation_pages`；`all_pages_degraded` 严格等于 `all(p.status=="degraded")`，`ALL_PAGES_DEGRADED` 只在 8/8 页 status 全 degraded 时出现。主用例因版面问题修回 `status=ok`。
+- 新增逐页来源映射、数字逐字比对、图号回指三类检查器；`result.json` 增加 `page_sources`、`number_check`、`figure_refs`。
+- 新增 `examples/source_trace.md`、`examples/result_evidence.json`、`examples/gain_compare.json`、`examples/selftest_output.txt`。
+- 新增 `references/rubric-map.md` 五维覆盖矩阵；示例用例路径改为相对路径。
 # 变更记录
 
 ## v1.3.0（第三轮复核）

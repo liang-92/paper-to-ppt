@@ -100,6 +100,8 @@ def guard(case, result_path, index_path=None):
         errors.append("pdf_path 为空但 limits 未声明 NO_RENDERER / PIPELINE_ABORTED")
 
     for name, path in (result.get("artifacts") or {}).items():
+        if path is None:
+            continue
         if not Path(path).exists():
             errors.append("artifacts.%s 不存在：%s" % (name, path))
 

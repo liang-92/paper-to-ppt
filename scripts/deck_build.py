@@ -47,6 +47,7 @@ INFO_CODES = {
     "FOOTER_TEXTBOX",
     "CAPTION_TEXTBOX",
     "PICTURE_PLACEHOLDER_FILLED",
+    "PICTURE_NO_PLACEHOLDER",
 }
 
 
@@ -89,6 +90,19 @@ def placeholder_by_type(slide, types):
         except ValueError:
             continue
     return None
+
+
+def clear_template_slides(prs):
+    """模板只提供版式，不把模板自带的示例页带进产物。"""
+    removed = len(prs.slides)
+    for sld_id in list(prs.slides._sldIdLst):
+        r_id = sld_id.rId
+        prs.slides._sldIdLst.remove(sld_id)
+        try:
+            prs.part.drop_rel(r_id)
+        except KeyError:
+            pass
+    return removed
 
 
 def style_runs(shape, font_name, size, bold=False, color=None, align=PP_ALIGN.LEFT, spacing=1.0):
@@ -166,8 +180,8 @@ def fit_picture(area_left, area_top, area_width, area_height, path):
     return area_left + (area_width - pw) / 2, area_top + (area_height - ph) / 2, pw, ph
 
 
-def clamp_bullets(measurer, bullets, size, width, max_lines=2):
-    """把超过两行的要点在分句处截断，避免落单标点和孤行。"""
+def clamp_bullets(measurer, bullets, size, width, max_lines=5):
+    """把超过五行的要点在分句处截断；正常版面由 choose_size 保证不溢出，五行为真正的长句保护。"""
     out, changed = [], False
     for bullet in bullets:
         lines = measurer.wrap(bullet, size, width)
@@ -278,6 +292,7 @@ def build(case, work, out_path):
     if not template_path.is_absolute():
         template_path = Path(case["_case_dir"]) / template_path
     prs = Presentation(str(template_path))
+    template_slides_removed = clear_template_slides(prs)
 
     theme = theme_info(prs)
     typo = fonts.resolve(theme["minor"], plan_text(plan))
@@ -324,7 +339,7 @@ def build(case, work, out_path):
         figure = page.get("figure") or {}
         asset = work / figure["asset"] if figure.get("asset") else None
         has_pic = bool(asset and asset.exists())
-        if figure and not has_pic:
+        if figure and not has_pic and figure.get("kind") != "tab":
             page_dev.append("FIGURE_ASSET_MISSING")
 
         if page["role"] == "cover":
@@ -446,13 +461,15 @@ def build(case, work, out_path):
         "source_cjk": sum((r.get("source_cjk") or 0) for r in report) if english_fallback else None,
         "assert_ok": (sum((r.get("notes_cjk") or 0) for r in report) == sum((r.get("source_cjk") or 0) for r in report)) if english_fallback else None,
     }
-    write_json(work / "build_report.json", {"pages": report, "integrity": integrity, "theme": theme, "typography": typo, "english_only": english_fallback, "slide": [slide_w, slide_h], "pptx": str(out_path)})
+    write_json(work / "build_report.json", {"pages": report, "integrity": integrity, "theme": theme, "typography": typo, "english_only": english_fallback, "slide": [slide_w, slide_h], "pptx": str(out_path), "template_slides_removed": template_slides_removed})
     print(
         json.dumps(
             {
                 "slides": len(plan["pages"]),
+                "template_slides_removed": template_slides_removed,
                 "deviations": len(deviations),
-                "degraded_pages": len({d["page"] for d in deviations}),
+                "deviation_pages": len({d["page"] for d in deviations}),
+                "warn_pages": len({d["page"] for d in deviations if d.get("severity", "warn") == "warn"}),
                 "snapshot_sha": snapshot["sha256"],
             },
             ensure_ascii=False,

@@ -1,8 +1,8 @@
 {
   "case_id": "example_experimental_12p",
   "task": "paper_to_ppt",
-  "paper": "/input/paper.pdf",
-  "template": "/input/template.pptx",
+  "paper": "paper.pdf",
+  "template": "template.pptx",
   "venue": "课题组组会",
   "deck": {
     "max_pages": 12,

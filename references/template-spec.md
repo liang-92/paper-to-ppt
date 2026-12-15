@@ -34,7 +34,7 @@
 | `PICTURE_PLACEHOLDER_FILLED` | info | 图片写入模板图片占位符 |
 | `TITLE_PLACEHOLDER_MISSING` | warn | 无标题占位符，新建标题框 |
 | `BODY_PLACEHOLDER_MISSING` | warn | 无正文占位符，新建正文框 |
-| `PICTURE_NO_PLACEHOLDER` | warn | 无图片占位符，按规则新建图片框 |
+| `PICTURE_NO_PLACEHOLDER` | info | 无图片占位符，按规则在预留区新建图片框 |
 | `FIGURE_ASSET_MISSING` | warn | 计划里绑定了图，但图件文件不存在，页面上不生成替代曲线 |
 | `BULLET_CLAMPED` | warn | 要点超过两行，在分句处截断 |
 
