@@ -1,40 +1,50 @@
-# A 自测输出（出包工作区实测，命令按包根执行）
+# A v0.7.2 实测输出（包根执行）
 
-说明：`selftest/_run/point_a_fix` 是出包工作区的运行目录，包内 `examples/source_trace.md` 与
-`examples/result_evidence.json` 是同一轮输出的脱敏副本。命令本身不依赖包外绝对路径。
+## 1. 生成纯代码夹具
 
-$ python scripts/source_trace.py --work selftest/_run/point_a_fix
-{"pages": 8, "bullets_total": 25, "bullets_mapped": 24, "bullets_context": 1, "numbers_total": 45, "numbers_verbatim": 45, "number_pass_rate": 1.0, "citation_numbers": 12, "figures_total": 4, "figures_bound": 4, "figure_refs_total": 4, "figure_refs_resolved": 4, "figure_ref_pass_rate": 1.0, "unmapped_bullets": [], "missing_numbers": [], "pass": true}
+```text
+$ python examples/make_demo.py --out examples/_fixtures
+{"out": ".../examples/_fixtures", "template": ".../template.pptx", "long_paper_pages": 10, "short_paper_pages": 3, "short_case": ".../cases/case_short_3p.json"}
+```
 
-$ python selftest/figure_ref_test.py --work selftest/_run/point_a_fix
-{"injected": true, "source": "3.3 节正文", "phrase": "如图 3 所示", "refs": [{"number": "3", "source_section": "sec:3", "source_section_title": "3 结果与讨论", "source_page": 1, "ref_text": "丙醇与 EDTA-2Na 的抑制幅度分别为 18.7% 与 11.5%。如图 3 所示，3次循环后降解率为 91.3%，ICP-MS 测得钛溶出量低于 ", "target_anchor": "fig:3", "deck_pages": [6], "resolved": true}], "resolved": true, "target_page": 6, "target_anchor": "fig:3"}
+## 2. 10 页自建长文 → 8 页
 
-$ python scripts/make_result.py --case selftest/_fixtures/cases/case_exp_8p.json --work selftest/_run/point_a_fix
-status=ok pages=8 pdf=true
+```text
+$ python scripts/run_pipeline.py --case examples/case_experimental.json --work examples/_run/long
+[paper_index.py] rc=0 {"ok": true, "sections": 9, "figures": 2, "tables": 1, "equations": 0, "layout": "single_column"}
+[conflict_check.py] rc=0 {"conflicts": 0, "ok": true}
+[page_plan.py] rc=0 {"pages": 8, "budget": 12, "evidence_pages": 3, "coverage": 1.0, "unbound_pages": 0, "dropped_bullets": 0}
+[deck_build.py] rc=0 {"slides": 8, "template_slides_removed": 11, "deviations": 22, "deviation_pages": 8, "warn_pages": 0}
+[pdf_export.py] rc=0 {"ok": true, "method": "libreoffice", "pages": 8, "fonts": ["..."], "image_pages": 8}
+[fit_check.py] rc=0 {"pages": 8, "overflow_pages": [], "number_bad": [], "notes_bad": [], "pdf_checked": true, "status": "ok"}
+[table_check.py] rc=0 {"tables": 1, "overflow_pages": [], "missing_table_pages": []}
+[pdf_overflow.py] rc=0 {"pages": 8, "real_overflow_pages": [], "estimated_overflow_pages": [], "agree_with_estimate": true}
+[make_result.py] rc=0 {"result": ".../examples/_run/long/result.json", "status": "ok", "pages": 8, "pdf": true}
+[contract_guard.py] rc=0 {"ok": true, "errors": [], "checks": ["required_fields", "enums", "page_keys", "paths", "anchors", "schema"]}
+{"status": "ok", "pages": 8, "coverage": 1.0, "pdf": true, "guard": true, "errors": []}
+```
 
-结论：页面来源 8/8，要点 24/25（另 1 条封面受众上下文），数字 45/45，图表 4/4，图注回指 4/4，句内“如图 3 所示”1/1；`pass=true`。主用例 `status=ok`、`degraded_pages=0`、`deviation_pages=8`、`all_pages_degraded=false`、`limits=[]`。
+## 3. 3 页短材料 → insufficient_evidence
 
-$ python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/selftest_v076 --repeat 1
-{"passed": 24, "failed": 0, "determinism": true}
+```text
+$ python scripts/run_pipeline.py --case examples/_fixtures/cases/case_short_3p.json --work examples/_run/short
+[page_plan.py] rc=0 {"pages": 2, "budget": 8, "evidence_pages": 0, "coverage": 1.0, "unbound_pages": 0, "dropped_bullets": 0}
+[make_result.py] rc=0 {"status": "insufficient_evidence", "pages": 2, "pdf": true}
+[contract_guard.py] rc=0 {"ok": true, "errors": [], "checks": ["required_fields", "enums", "page_keys", "paths", "anchors", "schema"]}
+{"status": "insufficient_evidence", "pages": 2, "coverage": 1.0, "pdf": true, "guard": true, "errors": []}
+```
 
-# 本轮 v0.7.0 复核（真实 LibreOffice，未设置 OFFICE_RENDERER / OFFICE_RENDERER_STUB）
+字段：`coverage_status=insufficient_evidence`、`evidence.evidence_page_coverage=0.0`、`material.evidence_pages=0`、`material.min_evidence_pages=3`、`material.text_chars=64`、`material.usable_sections=1`；`failures` 含 `INSUFFICIENT_EVIDENCE`；`limits` 含 `INSUFFICIENT_EVIDENCE` 与 `INSUFFICIENT_EVIDENCE_REASONS:USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3`。
 
-typography:starting_deck_result
-{"check":"typography:starting_deck_result","ok":true,"detail":{"expected":{"deck_min_font_pt":9.0,"text_min_font_pt":28.0,"font_floor_pt":13,"pages_at_font_floor_count":0},"actual":{"deck_min_font_pt":9.0,"text_min_font_pt":28.0,"font_floor_pt":13,"pages_at_font_floor_count":0},"status":"ok"}}
+## 4. 全量自测
 
-page_count:template_11p
-{"check":"page_count:template_11p","ok":true,"detail":{"planned_pages":8,"pdf_pages":8,"page_count_source":"pdf","template_slides_removed":11,"normal_status":"ok","normal_limits":[],"degraded_pages":0,"all_pages_degraded":false,"template_layout_pages":8,"template_placeholder_pages":8,"template_textbox_only_pages":0,"mismatch_status":"partial","mismatch_page_count":11,"mismatch_codes":["PAGE_COUNT_MISMATCH"]}}
+```text
+$ python selftest/run_selftest.py --fixtures examples/_fixtures/base --out examples/_run/selftest2
+{"passed": 25, "failed": 0, "determinism": true}
+```
 
-page_status:one_degraded
-{"check":"page_status:one_degraded","ok":true,"detail":{"status":"partial","page_count":8,"degraded_pages":1,"degraded_page_indexes":[1],"deviation_pages":8,"all_pages_degraded":false,"limits":[],"failure_codes":["PAGE_DEGRADED"]}}
+## 5. 来源映射
 
-page_status:all_degraded
-{"check":"page_status:all_degraded","ok":true,"detail":{"status":"partial","page_count":8,"degraded_pages":8,"degraded_page_indexes":[1,2,3,4,5,6,7,8],"deviation_pages":8,"all_pages_degraded":true,"limits":["ALL_PAGES_DEGRADED"],"failure_codes":["ALL_PAGES_DEGRADED"]}}
+`examples/source_trace.md` 由 `examples/_run/long/result.json` 的 `page_sources` 生成：要点 21/22（另 1 条是封面受众上下文），数字 41/41，图/表绑定 3/3，图号回指 3/3，`pass=true`。第 5 页 `tab:1` 在 `deck.pptx` 中为真实表格（`T_table`，3 行 2 列），`table_check.json` 记 `tables=1`、`tab_pages=[5]`、`missing_table_pages=[]`、`ok=true`。
 
-main case result.json（case_exp_8p）
-{"status":"ok","page_count":8,"pdf_page_count":8,"page_count_source":"pdf","preview_ok":true,"degraded_pages":0,"degraded_page_indexes":[],"deviation_pages":8,"deviation_page_indexes":[1,2,3,4,5,6,7,8],"warn_pages":0,"all_pages_degraded":false,"template_layout_pages":8,"template_placeholder_pages":8,"template_textbox_only_pages":0,"limits":[],"failures":[],"environment":{"selected":"libreoffice","renderer_is_stub":false}}
-
-typography case result.json（starting_deck 8p）
-{"deck_min_font_pt":9.0,"text_min_font_pt":28.0,"font_floor_pt":13,"pages_at_font_floor_count":0}
-
-note: 24 = 原 20 项 + page_count:template_11p + typography:starting_deck_result + page_status:one_degraded + page_status:all_degraded。
+自测第 9 项 `page_count:template_11p` 同时验证表格正向与负向：正向 `table_shapes=[{"page":4,"rows":5,"cols":4}]`、`table_pages=[4]`；删掉表格 shape 后重跑 `table_check.py` 得 `table_negative_rc=5`、`table_negative_missing=[4]`。

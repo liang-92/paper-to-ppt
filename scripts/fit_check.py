@@ -86,6 +86,7 @@ def content_checks(plan, index, snapshot):
         notes = page.get("notes", "")
         notes_dup = overlap_pairs(notes, " ".join(spec.get("title", "") + " " + " ".join(bullets)), 12) > 0 if notes else False
         has_picture = any("PICTURE" in str(sh.get("type", "")) for sh in page["shapes"])
+        has_table = any(sh.get("table") for sh in page["shapes"])
         figure = spec.get("figure") or {}
         checks = {
             "bullets_le_5": len(bullets) <= 5,
@@ -96,7 +97,7 @@ def content_checks(plan, index, snapshot):
             "notes_present": bool(notes.strip()),
             "notes_not_duplicate": not notes_dup,
             "anchor_present": bool(anchor_ids) and all(a in anchors for a in anchor_ids),
-            "figure_ok": (not figure) or has_picture or figure.get("kind") == "tab",
+            "figure_ok": (not figure) or has_picture or (figure.get("kind") == "tab" and has_table),
         }
         # 62 字是内容建议阈值，不是版面溢出的判据；真实溢出由 geometry/PDF 检查负责。
         checks["bullet_len_advisory"] = checks["bullet_len_ok"]

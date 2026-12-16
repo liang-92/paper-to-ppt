@@ -48,6 +48,38 @@ INFO_CODES = {
     "CAPTION_TEXTBOX",
     "PICTURE_PLACEHOLDER_FILLED",
     "PICTURE_NO_PLACEHOLDER",
+    "TABLE_INSERTED",
+}
+
+TABLE_EN = {
+    "条件": "Condition",
+    "降解率": "Degradation",
+    "降解率(%)": "Degradation (%)",
+    "样品": "Sample",
+    "比表面积 (m/g)": "Surface area (m/g)",
+    "比表面积(m2/g)": "Surface area (m2/g)",
+    "孔容 (cm/g)": "Pore volume (cm/g)",
+    "禁带宽度 (eV)": "Band gap (eV)",
+    "尿素(g)": "Urea (g)",
+    "投加量(g/L)": "Dosage (g/L)",
+    "速率常数(min-1)": "Rate constant (min-1)",
+    "产物": "Product",
+    "底盘": "Chassis",
+    "产量": "Titer",
+    "年份": "Year",
+    "数据集": "Dataset",
+    "节点数": "Nodes",
+    "边数": "Edges",
+    "纯 TiO": "Pure TiO2",
+    "纯 TiO2": "Pure TiO2",
+    "酿酒酵母": "S. cerevisiae",
+    "大肠杆菌": "E. coli",
+    "青蒿酸": "Artemisinic acid",
+    "柚皮素": "Naringenin",
+    "紫杉醇前体": "Taxol precursor",
+    "人参皂苷 CK": "Ginsenoside CK",
+    "未改性生物炭": "Raw biochar",
+    "复合材料": "Composite",
 }
 
 
@@ -180,6 +212,73 @@ def fit_picture(area_left, area_top, area_width, area_height, path):
     return area_left + (area_width - pw) / 2, area_top + (area_height - ph) / 2, pw, ph
 
 
+def has_cjk(text):
+    return any("\u4e00" <= ch <= "\u9fff" for ch in (text or ""))
+
+
+def en_cell(text):
+    text = norm_space(text or "")
+    if not has_cjk(text):
+        return text
+    if text in TABLE_EN:
+        return TABLE_EN[text]
+    stripped = re.sub(r"[\u4e00-\u9fff]+", " ", text)
+    stripped = norm_space(stripped).strip(" ()")
+    return stripped or "item"
+
+
+def table_from_index(index, anchor_id):
+    for tab in index.get("tables", []):
+        if tab.get("id") != anchor_id:
+            continue
+        cols = [c for c in (tab.get("columns") or []) if str(c).strip()]
+        rows = [[str(c) for c in r] for r in (tab.get("rows") or []) if any(str(c).strip() for c in r)]
+        if len(cols) >= 2 and rows:
+            return {"columns": cols, "rows": rows}
+    return None
+
+
+def table_text(table):
+    return " ".join(table["columns"] + [" ".join(r) for r in table["rows"]])
+
+
+def add_data_table(slide, table, left, top, width, max_height, theme, font_size=14.0):
+    """把从论文文本层还原的表写成真正的 python-pptx 表格，行列与源文本逐字一致。"""
+    cols = table["columns"]
+    rows = table["rows"]
+    ncols = len(cols)
+    nrows = 1 + len(rows)
+    row_h = 34.0 if nrows <= 4 else 30.0
+    if row_h * nrows > max_height:
+        row_h = max(18.0, max_height / nrows)
+    height = row_h * nrows
+    shape = slide.shapes.add_table(nrows, ncols, pt(left), pt(top), pt(width), pt(height))
+    shape.name = "T_table"
+    tbl = shape.table
+    first_w = width * (0.42 if ncols == 2 else 0.28)
+    rest_w = (width - first_w) / max(1, ncols - 1)
+    for ci in range(ncols):
+        tbl.columns[ci].width = pt(first_w if ci == 0 else rest_w)
+    for ri in range(nrows):
+        tbl.rows[ri].height = pt(row_h)
+        values = cols if ri == 0 else rows[ri - 1]
+        for ci in range(ncols):
+            cell = tbl.cell(ri, ci)
+            cell.text = values[ci] if ci < len(values) else ""
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            cell.margin_left = pt(6)
+            cell.margin_right = pt(6)
+            cell.margin_top = pt(2)
+            cell.margin_bottom = pt(2)
+            for p in cell.text_frame.paragraphs:
+                p.alignment = PP_ALIGN.LEFT
+                for r in p.runs:
+                    r.font.name = theme["minor"]
+                    r.font.size = Pt(font_size)
+                    r.font.bold = ri == 0
+    return nrows, ncols
+
+
 def clamp_bullets(measurer, bullets, size, width, max_lines=5):
     """把超过五行的要点在分句处截断；正常版面由 choose_size 保证不溢出，五行为真正的长句保护。"""
     out, changed = [], False
@@ -271,6 +370,7 @@ def english_only(plan, index):
             "claim": page.get("claim", ""),
             "bullets": list(page.get("bullets", [])),
             "figure_caption": (page.get("figure") or {}).get("caption", ""),
+            "table": "",
         }
         role = EN_ROLE.get(page.get("role"), "Slide")
         anchor = index.get("anchors", {}).get((page.get("anchor_ids") or [None])[0], {})
@@ -282,6 +382,13 @@ def english_only(plan, index):
         if figure:
             kind = "Fig." if figure.get("kind") == "fig" else "Table"
             figure["caption"] = "%s %s (paper p.%s)" % (kind, figure.get("number"), figure.get("page"))
+        if figure and figure.get("kind") == "tab":
+            tab = next((t for t in index.get("tables", []) if t.get("id") == figure.get("anchor_id")), None)
+            if tab and tab.get("columns") and tab.get("rows"):
+                orig = {"columns": list(tab["columns"]), "rows": [list(r) for r in tab["rows"]]}
+                page["source_text"]["table"] = table_text(orig)
+                tab["columns"] = [en_cell(c) for c in orig["columns"]]
+                tab["rows"] = [[en_cell(c) for c in r] for r in orig["rows"]]
     return plan
 
 
@@ -339,8 +446,13 @@ def build(case, work, out_path):
         figure = page.get("figure") or {}
         asset = work / figure["asset"] if figure.get("asset") else None
         has_pic = bool(asset and asset.exists())
+        table = table_from_index(index, figure.get("anchor_id")) if figure.get("kind") == "tab" else None
+        has_table = bool(table)
         if figure and not has_pic and figure.get("kind") != "tab":
             page_dev.append("FIGURE_ASSET_MISSING")
+        if figure.get("kind") == "tab" and not has_table:
+            page_dev.append("TABLE_DATA_MISSING")
+        page_table = None
 
         if page["role"] == "cover":
             if body_ph is not None:
@@ -355,9 +467,10 @@ def build(case, work, out_path):
             size_used = 20
         else:
             top = 112.0
-            bottom_reserve = 96.0 if has_pic else 58.0
+            has_visual = has_pic or has_table
+            bottom_reserve = 96.0 if has_visual else 58.0
             body_h = slide_h - top - bottom_reserve
-            if has_pic:
+            if has_visual:
                 text_w = (slide_w - 2 * margin) * 0.45 - 12
                 pic_left = margin + text_w + 24
                 pic_w = slide_w - margin - pic_left
@@ -393,16 +506,23 @@ def build(case, work, out_path):
                 else:
                     slide.shapes.add_picture(str(asset), pt(left), pt(pic_top), pt(pw), pt(ph))
                     page_dev.append("PICTURE_NO_PLACEHOLDER")
-                if figure.get("caption"):
-                    cap = slide.shapes.add_textbox(pt(margin), pt(slide_h - 82), pt(slide_w - 2 * margin), pt(24))
-                    cap.name = "T_caption"
-                    cap.text_frame.word_wrap = True
-                    caption_text = norm_space(figure["caption"])[:150]
-                    if figure.get("page"):
-                        caption_text += (" (paper p.%s)" % figure["page"]) if english_fallback else ("（源：第 %s 页）" % figure["page"])
-                    cap.text_frame.text = caption_text
-                    style_runs(cap, theme["minor"], 10)
-                    page_dev.append("CAPTION_TEXTBOX")
+
+            if has_table:
+                v_left, v_top, v_w, v_h = pic_area
+                nrows, ncols = add_data_table(slide, table, v_left, v_top + 8, v_w, max(60.0, v_h - 16), theme)
+                page_table = {"rows": nrows, "cols": ncols, "source": "text_grid"}
+                page_dev.append("TABLE_INSERTED")
+
+            if (has_pic or has_table) and figure.get("caption"):
+                cap = slide.shapes.add_textbox(pt(margin), pt(slide_h - 82), pt(slide_w - 2 * margin), pt(24))
+                cap.name = "T_caption"
+                cap.text_frame.word_wrap = True
+                caption_text = norm_space(figure["caption"])[:150]
+                if figure.get("page"):
+                    caption_text += (" (paper p.%s)" % figure["page"]) if english_fallback else ("（源：第 %s 页）" % figure["page"])
+                cap.text_frame.text = caption_text
+                style_runs(cap, theme["minor"], 10)
+                page_dev.append("CAPTION_TEXTBOX")
 
         footer = slide.shapes.add_textbox(pt(margin), pt(slide_h - 30), pt(slide_w - 2 * margin), pt(16))
         footer.name = "T_footer"
@@ -416,7 +536,9 @@ def build(case, work, out_path):
         if english_fallback and page.get("source_text"):
             src = page["source_text"]
             notes_text = "\n".join(
-                [src.get("title", ""), src.get("claim", "")] + list(src.get("bullets", [])) + [src.get("figure_caption", "")]
+                [src.get("title", ""), src.get("claim", "")]
+                + list(src.get("bullets", []))
+                + [src.get("figure_caption", ""), src.get("table", "")]
             ).strip()
         else:
             notes_lines = [
@@ -439,12 +561,14 @@ def build(case, work, out_path):
                 "body_size": size_used,
                 "bullets": len(page["bullets"]),
                 "has_picture": has_pic,
+                "has_table": has_table,
+                "table": page_table,
                 "deviations": page_dev,
                 "notes_cjk": cjk_count(notes_text),
                 "source_cjk": cjk_count("\n".join(
                     [page.get("source_text", {}).get("title", ""), page.get("source_text", {}).get("claim", "")]
                     + list(page.get("source_text", {}).get("bullets", []))
-                    + [page.get("source_text", {}).get("figure_caption", "")]
+                    + [page.get("source_text", {}).get("figure_caption", ""), page.get("source_text", {}).get("table", "")]
                 )) if page.get("source_text") else None,
             }
         )
@@ -497,6 +621,13 @@ def snapshot_deck(path):
                 entry["text"] = [p.text for p in sh.text_frame.paragraphs]
                 sizes = sorted({round(r.font.size.pt, 1) for p in sh.text_frame.paragraphs for r in p.runs if r.font.size})
                 entry["font_sizes"] = sizes
+            if getattr(sh, "has_table", False) and sh.has_table:
+                tbl = sh.table
+                entry["table"] = {
+                    "rows": len(tbl.rows),
+                    "cols": len(tbl.columns),
+                    "cells": [[tbl.cell(r, c).text for c in range(len(tbl.columns))] for r in range(len(tbl.rows))],
+                }
             if "PICTURE" in str(sh.shape_type):
                 entry["image_sha256"] = hashlib.sha256(sh.image.blob).hexdigest()
             shapes.append(entry)

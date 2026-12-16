@@ -1,117 +1,172 @@
 {
-  "case_id": "evidence_v0.7.0",
+  "case_id": "evidence_v0.7.2",
   "main_case": {
     "status": "ok",
     "page_count": 8,
     "pdf_page_count": 8,
     "page_count_source": "pdf",
     "preview_ok": true,
+    "template_slides_removed": 11,
     "degraded_pages": 0,
-    "degraded_page_indexes": [],
     "deviation_pages": 8,
-    "deviation_page_indexes": [
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8
-    ],
     "warn_pages": 0,
-    "warn_page_indexes": [],
     "all_pages_degraded": false,
     "template_layout_pages": 8,
     "template_placeholder_pages": 8,
     "template_textbox_only_pages": 0,
     "limits": [],
-    "failure_codes": [],
-    "pages": {
-      "status_ok": 8,
-      "status_degraded": 0
+    "pages_status": {
+      "ok": 8,
+      "degraded": 0
     }
   },
-  "typography_case": {
-    "status": "ok",
-    "page_count": 8,
-    "pdf_page_count": 8,
-    "page_count_source": "pdf",
+  "short_case": {
+    "status": "insufficient_evidence",
+    "coverage_status": "insufficient_evidence",
+    "page_count": 2,
+    "pdf_page_count": 2,
     "preview_ok": true,
-    "typography": {
-      "deck_min_font_pt": 9.0,
-      "text_min_font_pt": 28.0,
-      "font_floor_pt": 13,
-      "pages_at_font_floor_count": 0
-    }
-  },
-  "page_count_case": {
-    "planned": 8,
-    "pdf": 8,
-    "status": "ok",
-    "template_slides_removed": 11,
-    "degraded_pages": 0,
-    "deviation_pages": 8,
-    "all_pages_degraded": false,
-    "template_layout_pages": 8,
-    "template_placeholder_pages": 8,
-    "template_textbox_only_pages": 0,
-    "limits": []
-  },
-  "page_count_mismatch": {
-    "status": "partial",
-    "page_count": 11,
-    "pdf_page_count": 11,
-    "planned_page_count": 8,
-    "failure_codes": [
-      "PAGE_COUNT_MISMATCH"
-    ]
-  },
-  "page_status_cases": {
-    "one_degraded": {
-      "status": "partial",
-      "page_count": 8,
-      "degraded_pages": 1,
-      "degraded_page_indexes": [1],
-      "all_pages_degraded": false,
-      "limits": [],
-      "failure_codes": ["PAGE_DEGRADED"]
+    "evidence_page_coverage": 0.0,
+    "material": {
+      "coverage_status": "insufficient_evidence",
+      "evidence_pages": 0,
+      "figures": 0,
+      "insufficient_reasons": [
+        "USABLE_SECTIONS_LT_2",
+        "TEXT_VOLUME_LT_800",
+        "EVIDENCE_PAGES_0_LT_MIN_3"
+      ],
+      "min_evidence_pages": 3,
+      "paper_pages": 3,
+      "tables": 0,
+      "text_chars": 64,
+      "usable_sections": 1
     },
-    "all_degraded": {
-      "status": "partial",
-      "page_count": 8,
-      "degraded_pages": 8,
-      "degraded_page_indexes": [1, 2, 3, 4, 5, 6, 7, 8],
-      "all_pages_degraded": true,
-      "limits": ["ALL_PAGES_DEGRADED"],
-      "failure_codes": ["ALL_PAGES_DEGRADED"]
-    }
-  },
-  "renderer": {
-    "selected": "libreoffice",
-    "renderer_is_stub": false
+    "failure_codes": [
+      "INSUFFICIENT_EVIDENCE"
+    ],
+    "limits": [
+      "论文未识别到图或表，证据页只能引用章节与数字",
+      "INSUFFICIENT_EVIDENCE",
+      "INSUFFICIENT_EVIDENCE_REASONS:USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3"
+    ]
   },
   "source_trace": {
     "bullets_context": 1,
-    "bullets_mapped": 24,
-    "bullets_total": 25,
-    "citation_numbers": 12,
+    "bullets_mapped": 21,
+    "bullets_total": 22,
+    "citation_numbers": 11,
     "figure_ref_pass_rate": 1.0,
-    "figure_refs_resolved": 4,
-    "figure_refs_total": 4,
-    "figures_bound": 4,
-    "figures_total": 4,
+    "figure_refs_resolved": 3,
+    "figure_refs_total": 3,
+    "figures_bound": 3,
+    "figures_total": 3,
     "missing_numbers": [],
     "number_pass_rate": 1.0,
-    "numbers_total": 45,
-    "numbers_verbatim": 45,
+    "numbers_total": 41,
+    "numbers_verbatim": 41,
     "pages": 8,
     "pass": true,
     "unmapped_bullets": []
   },
+  "table_check": {
+    "tables": 1,
+    "overflow_pages": [],
+    "missing_table_pages": [],
+    "tab_pages": [
+      5
+    ],
+    "tab_page_checks": [
+      {
+        "anchor_id": "tab:1",
+        "cols": 2,
+        "nonempty_rows": 3,
+        "ok": true,
+        "page": 5,
+        "rows": 3,
+        "tables": 1
+      }
+    ],
+    "rows": [
+      {
+        "bottom": 222.0,
+        "cols": 2,
+        "nonempty_rows": 3,
+        "overflow": false,
+        "page": 5,
+        "row_heights": [
+          34.0,
+          34.0,
+          34.0
+        ],
+        "rows": 3,
+        "safe_bottom": 520.0,
+        "shape": "T_table",
+        "shape_height": 102.0,
+        "sum_row_height": 102.0
+      }
+    ],
+    "ok": true,
+    "page5_table_rendered": true,
+    "selftest_negative_delete_table_rc": 5
+  },
   "figure_refs": {
     "pass_rate": 1.0,
-    "resolved": 4,
-    "total": 4
+    "resolved": 3,
+    "total": 3
+  },
+  "renderer": {
+    "attempts": [
+      {
+        "error": "not_found",
+        "stage": "office-renderer"
+      },
+      {
+        "method": "libreoffice",
+        "ok": true,
+        "stage": "soffice"
+      }
+    ],
+    "local_soffice": {
+      "available": true,
+      "path": "soffice.exe"
+    },
+    "platform_office_renderer": {
+      "available": false,
+      "commands": [],
+      "is_stub": false,
+      "local_absolute": null,
+      "source": "not_found",
+      "stub_path": null
+    },
+    "powerpoint_com": {
+      "available": false
+    },
+    "renderer_chain": [
+      {
+        "source": "not_found",
+        "stage": "office-renderer",
+        "status": "unavailable"
+      },
+      {
+        "stage": "soffice",
+        "status": "verified_real"
+      },
+      {
+        "stage": "powerpoint_com",
+        "status": "unavailable"
+      }
+    ],
+    "renderer_evidence": "selected renderer executed locally",
+    "renderer_is_stub": false,
+    "renderer_stub_local_absolute": null,
+    "renderer_stub_path": null,
+    "selected": "libreoffice",
+    "selected_stage": "libreoffice"
+  },
+  "selftest": {
+    "passed": 25,
+    "failed": 0,
+    "determinism": true
   }
 }

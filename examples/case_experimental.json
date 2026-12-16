@@ -1,11 +1,12 @@
 {
-  "case_id": "example_experimental_12p",
+  "case_id": "example_long10_8p",
   "task": "paper_to_ppt",
-  "paper": "paper.pdf",
-  "template": "template.pptx",
+  "paper": "_fixtures/papers/long10.pdf",
+  "template": "_fixtures/template.pptx",
   "venue": "课题组组会",
   "deck": {
     "max_pages": 12,
+    "target_pages": 8,
     "lang": "zh",
     "audience": "group_meeting",
     "ratio": "16:9",
@@ -24,7 +25,7 @@
       "uncertainties",
       "limits"
     ],
-    "status_enum": ["ok", "partial", "failed"],
+    "status_enum": ["ok", "partial", "insufficient_evidence", "failed"],
     "page_status_enum": ["ok", "degraded", "failed"],
     "page_required_keys": ["index", "role", "claim", "anchors", "fit", "notes_ok", "status"],
     "result_schema": {

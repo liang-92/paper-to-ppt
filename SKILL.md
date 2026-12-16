@@ -5,6 +5,8 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 
 # paper-to-ppt
 
+包体：v0.7.2，50 个文本文件；包内未压缩总字节 450,952（以包根 `compliance_check.py` 实测为准）；根目录 `gain_report.json` 为三例真实增益与耗时汇总。
+
 ## 适用
 
 论文 PDF + 模板 → 组会/开题/中期/答辩；也接已有 deck 的改版式。判据：一页一个主张，可回溯到图表/章节/数据。不适用：演讲稿、海报、无原文“凭主题编 PPT”。
@@ -30,7 +32,7 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 5. 导出：`python scripts/pdf_export.py --pptx work/deck.pptx --pdf work/deck.pdf --report work/pdf_report.json`
    渲染链 `office-renderer → 本机 soffice → PowerPoint COM`，三级尝试写入 `environment`；全缺返回 3、`ok=false`、`status=partial`、`NO_RENDERER`，不伪造。成功后从最终 PDF 第一页渲染 `preview.png`，`preview_ok=false` 不算真实预览。
    渲染器身份必须写清：`renderer_is_stub=true` 只算桩，不能当平台真机证据；平台门禁只认 `renderer_is_stub=false` 且 `selected` 为 `libreoffice`/`powerpoint_com` 的结果。
-6. 三重核对：`fit_check.py`（字宽估算）、`pdf_overflow.py`（PDF 文本层实测 bbox + 文字压图）、`table_check.py`（表格行高累计越页脚）。估算与实测不一致以实测为准记 `TEXT_OVERFLOW_REAL`，表格溢出记 `TABLE_OVERFLOW`。
+6. 三重核对：`fit_check.py`（字宽估算）、`pdf_overflow.py`（PDF 文本层实测 bbox + 文字压图）、`table_check.py`（表格行高累计越页脚 + 带 `tab:` 锚点的页断言真实表格 `tables>=1`、`rows/cols>=2`、`nonempty_rows>=2`）。估算与实测不一致以实测为准记 `TEXT_OVERFLOW_REAL`，表格溢出记 `TABLE_OVERFLOW`；`tab:` 页缺表进 `missing_table_pages`、退出码 5、`make_result.py` 记 `TABLE_MISSING` 并置 `partial`。
 7. 出结果：`make_result.py`，再 `contract_guard.py` 返回 0 才交付。一键：`python scripts/run_pipeline.py --case case.json --work work`。
 
 ## 输出
@@ -43,11 +45,11 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 
 ## 降级
 
-加密无密码 `failed`；有 `paper_password` 正常解析。无中文字体保原文、英文渲染；无渲染器 `partial`。页数≤`target_pages`/`max_pages`。
+加密无密码 `failed`；有 `paper_password` 正常解析。材料量不足（可用章节 <2、正文 <800 字、证据页 <3）写 `status=insufficient_evidence` 与 `coverage_status=insufficient_evidence`，仍出稿但不冒充 `ok`；平台契约仅三态时降级 `partial`，保留原因。无中文字体保原文、英文渲染；无渲染器 `partial`。页数≤`target_pages`/`max_pages`。
 
 ## 自查
 
 1. `contract_guard.py` 返回 0。
-2. `fit_report.json` 溢出列表为空，且 `pdf_overflow.json.real_overflow_pages`、`table_check.json.overflow_pages` 为空。
+2. `fit_report.json` 溢出列表为空，且 `pdf_overflow.json.real_overflow_pages`、`table_check.json.overflow_pages`、`table_check.json.missing_table_pages` 为空；带 `tab:` 锚点的页有真实表格（`tables>=1`，源追溯 `table_rendered=true`）。
 3. 抽查 ≥5 页，把 `claim` 与 `quote` 对回论文页码；压缩引用核对 `deleted_spans` 未删数字/方向词。
 4. `selftest/run_selftest.py`、`starting_deck_test.py`、`time_test.py` 全绿；页数用例覆盖“计划 8 页、模板 11 页”和“PDF 实际 11 页、计划 8 页”，后者必须 `PAGE_COUNT_MISMATCH`。

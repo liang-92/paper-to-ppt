@@ -299,6 +299,50 @@ def page_count_checks(fixtures, out):
     work = base / "work"
     rc, summary, elapsed = run(case_path, work, None, False)
     result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+    table_check = common.read_json(work / "table_check.json") if (work / "table_check.json").exists() else {}
+    deck_prs = Presentation(str(work / "deck.pptx")) if (work / "deck.pptx").exists() else None
+    table_shapes = []
+    if deck_prs is not None:
+        for idx, slide in enumerate(deck_prs.slides, start=1):
+            for sh in slide.shapes:
+                if getattr(sh, "has_table", False) and sh.has_table:
+                    table_shapes.append({"page": idx, "rows": len(sh.table.rows), "cols": len(sh.table.columns)})
+    table_pages = [c.get("page") for c in table_check.get("tab_page_checks", [])]
+    table_ok = bool(
+        table_check.get("tables", 0) >= 1
+        and not table_check.get("missing_table_pages")
+        and table_check.get("tab_page_checks")
+        and all(c.get("ok") for c in table_check.get("tab_page_checks", []))
+        and any(t["page"] in table_pages and t["rows"] >= 2 and t["cols"] >= 2 for t in table_shapes)
+    )
+
+    # 负向：把 deck.pptx 里的真实表格全删掉，table_check 必须报 missing_table_pages 并非零退出
+    neg_dir = base / "table_missing"
+    if neg_dir.exists():
+        shutil.rmtree(neg_dir)
+    shutil.copytree(work, neg_dir)
+    neg_prs = Presentation(str(neg_dir / "deck.pptx"))
+    removed_tables = 0
+    for slide in neg_prs.slides:
+        for sh in list(slide.shapes):
+            if getattr(sh, "has_table", False) and sh.has_table:
+                sh._element.getparent().remove(sh._element)
+                removed_tables += 1
+    neg_prs.save(str(neg_dir / "deck.pptx"))
+    neg_proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "table_check.py"), "--work", str(neg_dir), "--pptx", str(neg_dir / "deck.pptx")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    neg_tc = common.read_json(neg_dir / "table_check.json") if (neg_dir / "table_check.json").exists() else {}
+    table_negative_ok = bool(
+        removed_tables >= 1
+        and neg_proc.returncode != 0
+        and neg_tc.get("tables") == 0
+        and neg_tc.get("missing_table_pages")
+        and set(neg_tc.get("missing_table_pages")) == set(table_pages)
+    )
     normal = (
         rc == 0
         and summary.get("guard") is True
@@ -312,6 +356,8 @@ def page_count_checks(fixtures, out):
         and result.get("template_layout_pages") == 8
         and result.get("template_placeholder_pages") == 8
         and result.get("template_textbox_only_pages") == 0
+        and table_ok
+        and table_negative_ok
     )
 
     mismatch_dir = base / "mismatch"
@@ -356,6 +402,10 @@ def page_count_checks(fixtures, out):
             "mismatch_status": mismatch.get("status"),
             "mismatch_page_count": mismatch.get("page_count"),
             "mismatch_codes": sorted(mismatch_codes),
+            "table_shapes": table_shapes,
+            "table_pages": table_pages,
+            "table_negative_missing": neg_tc.get("missing_table_pages"),
+            "table_negative_rc": neg_proc.returncode,
             "seconds": elapsed,
         },
     }
@@ -472,6 +522,54 @@ def import_typography_check(fixtures, out):
     }
 
 
+def insufficient_case_check(fixtures, out):
+    """3 页短材料：必须明确 insufficient_evidence，不崩溃、不伪装成 ok。"""
+    import pymupdf
+
+    base = out / "insufficient"
+    if base.exists():
+        shutil.rmtree(base)
+    base.mkdir(parents=True, exist_ok=True)
+    pdf = base / "short3.pdf"
+    doc = pymupdf.open()
+    for title, lines in (
+        ("短材料测试：仅三页", ["1 摘要", "样本量为 12，去除率为 45.2%。"]),
+        ("2 方法", ["2 方法", "反应时间 30 min，温度 25 摄氏度。"]),
+        ("3 结论", ["3 结论", "短材料无法支撑完整演示。"]),
+    ):
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((56, 62), title, fontsize=18, fontname="china-s")
+        y = 110
+        for line in lines:
+            page.insert_text((56, y), line, fontsize=11, fontname="china-s")
+            y += 28
+    doc.save(str(pdf))
+    doc.close()
+    case = {
+        "case_id": "short_3p_selftest",
+        "task": "paper_to_ppt",
+        "paper": "short3.pdf",
+        "template": str((fixtures / "template.pptx").resolve()),
+        "deck": {"max_pages": 8, "min_evidence_pages": 3, "lang": "zh", "audience": "group_meeting", "ratio": "16:9"},
+        "output_contract": common.DEFAULT_CONTRACT,
+    }
+    case_path = base / "case.json"
+    write_json(case_path, case)
+    work = base / "work"
+    rc, _, _ = run(case_path, work, None, False)
+    result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+    codes = {f.get("code") for f in result.get("failures", [])}
+    checks = {
+        "returncode_ok": rc == 0,
+        "status_insufficient": result.get("status") == "insufficient_evidence",
+        "coverage_status_set": result.get("coverage_status") == "insufficient_evidence",
+        "insufficient_named": "INSUFFICIENT_EVIDENCE" in codes,
+        "not_ok": result.get("status") != "ok",
+        "preview_present": bool(result.get("preview_ok")),
+    }
+    return {"case": "short_3p_insufficient", "checks": checks, "summary": result.get("status"), "stderr": ""}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixtures", default="selftest/_fixtures")
@@ -566,6 +664,9 @@ def main():
         report["edge"].append(expect)
 
     report["checks"] = checks
+    insuff = insufficient_case_check(fixtures, out)
+    report["insufficient_case"] = insuff
+    checks.append({"check": "edge:short_3p_insufficient", "ok": all(insuff["checks"].values())})
     page_check = page_count_checks(fixtures, out)
     checks.append(page_check)
     report["page_count_case"] = page_check

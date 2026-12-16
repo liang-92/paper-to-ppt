@@ -18,7 +18,7 @@
 python scripts/run_pipeline.py --case case.json --work work [--skip-pdf]
 ```
 依次调用全部阶段；解析阶段致命失败时直接写 `failed` 的 `result.json` 并跑契约守卫。
-返回码：0 = `result.json` 合法且 `status ∈ {ok, partial}`；2 = 致命失败或契约不通过。
+返回码：0 = `result.json` 合法且 `status ∈ {ok, partial, insufficient_evidence}`；2 = 致命失败或契约不通过。`insufficient_evidence` 表示材料量不足（章节/字数/证据页任一不达标），流水线仍出稿并导出 PDF，但不冒充 `ok`；平台契约若只有三态，`make_result.py` 回退写 `partial`，同时保留 `coverage_status=insufficient_evidence`。
 `--skip-pdf` 用于无 Office 的机器（`skills` 沙箱），此时 `pdf_path=null`。
 
 ### paper_index.py
@@ -40,7 +40,7 @@ python scripts/page_plan.py --case case.json --work work --index work/paper_inde
 ```
 python scripts/deck_build.py --case case.json --work work --out work/deck.pptx
 ```
-产出 `deck.pptx`、`deck_snapshot.json`、`deviations.json`、`build_report.json`。
+产出 `deck.pptx`、`deck_snapshot.json`、`deviations.json`、`build_report.json`。`tab:` 锚点会用 `paper_index.json` 的 `columns/rows` 生成真实 `python-pptx` 表格（形状 `T_table`，记 info `TABLE_INSERTED`）；索引无可还原网格时记 warn `TABLE_DATA_MISSING`，不伪造表格。
 
 ### pdf_export.py
 
@@ -56,6 +56,13 @@ python scripts/fit_check.py --work work [--pdf work/pdf_report.json] [--strict]
 ```
 产出 `fit_report.json`。`--strict` 下存在溢出页返回 3。
 
+### table_check.py
+
+```
+python scripts/table_check.py --work work --pptx work/deck.pptx
+```
+产出 `table_check.json`。逐页统计真实表格的 `rows/cols/nonempty_rows` 与行高累计；从 `work/page_plan.json` 读取带 `figure.kind=="tab"` 或 `tab:` 锚点的页面，要求每页至少 1 个表且满足 `rows>=2`、`cols>=2`、`nonempty_rows>=2`，不满足记入 `missing_table_pages`，`make_result.py` 据此记 `TABLE_MISSING` 并使 `status=partial`。退出码：0 = 无溢出且无缺表；4 = 表格行高越过安全底边（`TABLE_OVERFLOW`）；5 = 带 `tab:` 锚点的页面没有合格真实表格。
+
 ### make_result.py / contract_guard.py
 
 ```
@@ -70,7 +77,7 @@ python scripts/contract_guard.py --case case.json --result work/result.json [--i
 python scripts/baseline_compare.py --case case.json --work work
 python scripts/compliance_check.py --root . [--exclude selftest/_run]
 ```
-前者产出 `baseline.pptx` + `gain_report.json`（两组原始输出并存）；后者返回 0/1。
+前者产出 `baseline.pptx` + `work/gain_report.json`（两组原始输出并存）；根目录 `gain_report.json` 是三例 `work/gain_report.json` 的汇总，另含 `efficiency` 实测耗时与命令级轮次；后者返回 0/1。
 
 ## 3. case.json 字段
 
@@ -100,5 +107,6 @@ python scripts/compliance_check.py --root . [--exclude selftest/_run]
 | `PDF_ENCRYPTED` | PDF 有密码 | 传 `paper_password`，否则按失败交付 |
 | 图件为 `missing` | 图注上方区域空白或图在下一页 | 该图不进证据页，用表与章节补；`failures` 有记录 |
 | 页面 `ok` 且带 `PICTURE_NO_PLACEHOLDER` | 模板无图片占位符 | 属 info 级归一化，不置 degraded；已在 `deviations.json` 记录 |
+| `TABLE_MISSING` / `table_check.py` 退出码 5 | 计划含 `tab:` 锚点，但该页没有真实表格（索引没有可还原的文本网格，或表格被删） | 看 `paper_index.json` 的 `tables[].kind`（`text_grid` 才可建表）与 `table_check.json.missing_table_pages`；不伪造表格，`status=partial` |
 | `number_bad_pages` 非空 | 页面数字未出现在锚点原文 | 检查是否手写了论文里没有的数字；禁止补数 |
 | `NO_RENDERER` | 机器无 PowerPoint/LibreOffice | 仍需交付 pptx；PDF 由有 Office 的机器补导出 |

@@ -15,7 +15,9 @@
                 "kind": "vector", "extract": "page_clip", "note": "…",
                 "context": "图注上方正文", "drawing_hits": 5, "image_hits": 0}],
   "tables":   [{"id": "tab:1", "number": "1", "caption": "表1 …", "page": 2,
-                "text": "单元格文本", "context": "引出该表的段落", "kind": "text_region"}],
+                "text": "单元格文本", "context": "引出该表的段落", "kind": "text_grid",
+                "columns": ["条件", "降解率"], "rows": [["5% N, 350 ℃", "96.4%"]],
+                "grid_bbox": [100, 290, 370, 350]}],
   "equations":[{"id": "eq:1", "number": "1", "page": 1, "text": "L(γ)=…",
                 "kind": "text|image", "note": "公式为位图时保留编号"}],
   "anchors":  {"fig:2": {"kind": "figure", "title": "图 2", "page": 2, "text": "…", "context": "…"}},
@@ -27,6 +29,7 @@
 
 锚点 `anchors[id].text` 是**唯一合法证据文本**：页面上的每个数字都必须能在绑定锚点的 `text` 里找到。
 `context` 是图注/表注相邻段落，专门供要点抽取使用，避免把坐标轴标签或单元格当成结论。
+表项 `kind=text_grid` 表示已从文本层还原出 `columns`/`rows`，`deck_build.py` 会据此插入真实 `python-pptx` 表格；无法还原网格时为 `kind=text_region` 且 `columns/rows` 为空，`table_check.json` 对该页记 `missing_table_pages`，`result.json` 记 `TABLE_MISSING`。`source_trace` 对 `tab:` 锚点的绑定要求 `table_rendered=true`（以 `table_check.json` 的 `tab_page_checks[].ok` 为准），仅有文本锚点不算绑定；`result.pages[].table` 记录该页真实表格的 `{tables, rows, cols}`。
 
 ## page_plan.json
 

@@ -21,7 +21,7 @@
 
 - 页边距 46 pt；标题顶边 46 pt，正文顶边 112 pt。
 - 有图页：正文占左 45%，图片占右侧余宽，垂直居中；图注固定在 `slide_h - 82 pt`，页脚 `slide_h - 30 pt`。
-- 无图页：正文通栏，底边预留 58 pt 给页脚；有图页正文底边预留 96 pt。
+- 有表页：表格写入右侧视觉区，用 `python-pptx` 真实表格（形状名 `T_table`，表头加粗），表注与图片共用 `T_caption` 固定位置；无图页：正文通栏，底边预留 58 pt 给页脚；有图/表页正文底边预留 96 pt。
 - 字号阶梯：标题 40/28/26/24/22/20（按可用宽高自动降档），正文 28→16 逐档试排，取第一档不溢出的字号。
 
 ## 偏差码
@@ -37,5 +37,7 @@
 | `PICTURE_NO_PLACEHOLDER` | info | 无图片占位符，按规则在预留区新建图片框 |
 | `FIGURE_ASSET_MISSING` | warn | 计划里绑定了图，但图件文件不存在，页面上不生成替代曲线 |
 | `BULLET_CLAMPED` | warn | 要点超过两行，在分句处截断 |
+| `TABLE_INSERTED` | info | 把 `tab:` 锚点的文本网格插成真实 `python-pptx` 表格 |
+| `TABLE_DATA_MISSING` | warn | 计划含 `tab:` 锚点但 `paper_index` 没有可还原的表格网格，页面不生成假表，由 `table_check.py` 记 `missing_table_pages`、`make_result.py` 记 `TABLE_MISSING` |
 
-`info` 只进 `deviations.json`；`warn` 会把该页 `status` 置为 `degraded`，并计入 `uncertainties`。
+`info` 只进 `deviations.json`；`warn` 会把该页 `status` 置为 `degraded`，并计入 `uncertainties`。`PICTURE_NO_PLACEHOLDER` 属 info 级归一化，不置 degraded（`USAGE.md` 第 5 节同口径）。

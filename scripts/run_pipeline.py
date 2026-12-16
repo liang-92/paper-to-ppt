@@ -97,7 +97,7 @@ def run_import(case, case_path, work, args):
         "errors": guard.get("errors", []),
     }
     print(json.dumps(summary, ensure_ascii=False))
-    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial")) else 2
+    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial", "insufficient_evidence")) else 2
 
 
 def main():
@@ -162,7 +162,7 @@ def main():
         "errors": guard.get("errors", []),
     }
     print(json.dumps(summary, ensure_ascii=False))
-    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial")) else 2
+    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial", "insufficient_evidence")) else 2
 
 
 if __name__ == "__main__":

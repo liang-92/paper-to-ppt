@@ -115,9 +115,10 @@ def _page_numbers(text, index, page, citations):
     return items
 
 
-def build(index, plan, emap=None):
+def build(index, plan, emap=None, table_report=None):
     citations = citation_numbers(index)
     figures = {f.get("number"): f for f in index.get("figures", []) if f.get("number") is not None}
+    tab_checks = {c.get("page"): c for c in (table_report or {}).get("tab_page_checks", []) or []}
     pages = []
     all_numbers = []
     all_bullets = []
@@ -168,6 +169,10 @@ def build(index, plan, emap=None):
             fa = _anchor(index, fig.get("anchor_id"))
             if not fa:
                 fa = _figure_anchor(index, fig.get("anchor_id"))
+            is_tab = fig.get("kind") == "tab" or str(fig.get("anchor_id") or "").startswith("tab:")
+            tab_rendered = None
+            if is_tab and table_report is not None:
+                tab_rendered = bool((tab_checks.get(pid) or {}).get("ok"))
             fig_item = {
                 "page": pid,
                 "anchor_id": fig.get("anchor_id"),
@@ -176,7 +181,8 @@ def build(index, plan, emap=None):
                 "paper_page": fig.get("page") or fa.get("page"),
                 "asset": fig.get("asset") or fa.get("asset"),
                 "caption_verbatim": bool(fig.get("caption") and _text(fig.get("caption")) in _anchor_text(index, fig.get("anchor_id"))),
-                "bound": bool(fig.get("anchor_id") and fa),
+                "table_rendered": tab_rendered,
+                "bound": bool(fig.get("anchor_id") and fa and (tab_rendered is not False)),
             }
             all_figs.append(fig_item)
         refs = []
@@ -278,7 +284,8 @@ def main():
     index = common.read_json(work / "paper_index.json")
     plan = common.read_json(work / "page_plan.json")
     emap = common.read_json(work / "evidence_map.json") if (work / "evidence_map.json").exists() else {}
-    result = build(index, plan, emap)
+    table_report = common.read_json(work / "table_check.json") if (work / "table_check.json").exists() else None
+    result = build(index, plan, emap, table_report)
     write_json(work / "source_trace.json", {k: v for k, v in result.items() if k != "markdown"})
     (work / "source_trace.md").write_text(result["markdown"], encoding="utf-8", newline="\n")
     print(json.dumps(result["summary"], ensure_ascii=False))

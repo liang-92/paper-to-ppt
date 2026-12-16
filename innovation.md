@@ -34,7 +34,7 @@
   示意图（图注含"示意/流程/路线/架构"）强制归方法页，不当实验证据。
   备注写成"过渡/强调/补充证据"三段，与页面文字做 12-gram 重合检查，重合即降级并记 `notes_ok=false`。
 - **证据位置**：`scripts/page_plan.py` 的 `build_plan`/`pick_bullets`/`make_notes`；`references/outline-template.md`。
-  实跑证据：`gain_report.json` 中 `备注有效率 baseline=0.0 → skill=1.0`、`平均每页字数 213 → 114.5`；
+  实跑证据：`gain_report.json` 中 `备注有效率 baseline=0.0 → skill=1.0`、`平均每页字数 121.3 → 104.2`；
   `page_plan.json` 中 `dropped_bullets` 记录被去重丢弃的句子数。
 - **边界**：要点是抽取式而非生成式，遇到论文只给结论不给中间句时，页面会显得"原料不足"；
   这是刻意选择——宁少写，不编造。

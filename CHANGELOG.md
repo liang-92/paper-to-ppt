@@ -1,3 +1,24 @@
+## v1.6.0 / 提交包 v0.7.2（根增益报告与路径/版本同步）
+
+包体：50 个文本文件；包内未压缩总字节 450,952（以包根 `compliance_check.py` 实测为准）。
+
+- 将原示例目录下的增益对比汇总迁移为根目录 `gain_report.json`（文件数保持 50，未新增文件）：保留 n=3 真实基线 vs 技能指标，并新增 `efficiency` 分项，记录本机 `time.perf_counter` 实测墙钟耗时与命令级轮次——每个 case 2 条命令（`run_pipeline.py` + `baseline_compare.py`）、6 条命令全部 rc=0、0 重试；主路径平均 11.694 s、基线 0.408 s、单 case 合计平均 12.102 s，逐例为 20.799 / 7.764 / 7.742 s。
+- 同步 `README.md`、`SUBMISSION.md`、`references/rubric-map.md`、`USAGE.md` 的路径引用到根 `gain_report.json`；版本升至 v0.7.2，更新包体文件数与总字节；`examples/result_evidence.json` 与 `examples/selftest_output.txt` 版本标识同步为 v0.7.2。
+- 功能代码不改，主路径与表格/短材料行为保持 v0.7.1 冻结态；自测 25/25、`determinism=true`。
+
+## v1.5.0 / 提交包 v0.7.1（输入材料与短材料状态）
+
+包体：50 个文本文件；包内未压缩总字节 446,046（以包根 `compliance_check.py` 实测为准）。
+
+- 新增 `examples/make_demo.py`：纯代码生成 10 页自建长文、3 页短材料、11 页模板与短材料 case；包内不携带 PDF/PPTX，`examples/_fixtures` 与 `examples/_run` 打包排除。
+- `examples/case_experimental.json` 改为 10 页长文 + 11 页模板，`target_pages=8`；真实跑出 `status=ok`、8 页、PDF 8 页、`template_slides_removed=11`、`preview_ok=true`。
+- `output_contract.status_enum` 与 `common.py` 默认契约加入 `insufficient_evidence`；`make_result.py` 新增 `material`、`coverage_status`、`evidence_page_coverage` 与材料充分性判定，短材料不再一律判失败。
+- 3 页短材料实测 `status=insufficient_evidence`、`coverage_status=insufficient_evidence`、2 页仍出稿；`failures/limits` 均点名 `INSUFFICIENT_EVIDENCE` 与具体原因。
+- `selftest/run_selftest.py` 新增 3 页短材料分支，自测 25/0（原 24/0）；主用例仍为 `degraded_pages=0`、`all_pages_degraded=false`。
+- `gain_report.json` 改为三例真实运行聚合（long10、exp8p、review10p），保留“非同一 LLM 提示词开关”的 caveat；v0.7.2 起该文件位于包根。
+- 表 1 从文本锚点改为真实表格：`paper_index.py` 用 `parse_table_grid()` 从文本层还原 `columns/rows/grid_bbox`（`kind=text_grid`，不跨表注）；`deck_build.py` 用 `python-pptx` 插入 `T_table` 并记 info `TABLE_INSERTED`，无网格记 warn `TABLE_DATA_MISSING`；`table_check.py` 对带 `tab:` 锚点的页断言 `tables>=1`、`rows/cols>=2`、`nonempty_rows>=2`，缺表进 `missing_table_pages` 且退出码 5；`make_result.py` 记 `TABLE_MISSING` 与 `pages[].table`；`source_trace.py` 对 `tab:` 锚点要求 `table_rendered=true`，删表后不再判绑定通过。
+- 主用例重跑：第 5 页 `T_table` 为 3 行 2 列（条件/降解率、`5% N, 350 ℃`→`96.4%`、`10% N, 350 ℃`→`92.3%`），`table_check.json` 为 `tables=1`、`missing_table_pages=[]`；`source_trace` 要点 21/22、数字 41/41、图/表绑定 3/3、`pass=true`。自测 25/25、`determinism=true`，review 用例恢复 `status=ok`。
+
 ## v1.4.0 / 提交包 v0.7.0（第一轮平台实测后补证）
 
 包体：49 个文本文件；包内未压缩总字节 400681（与包外 05_四件套.json 一致）。
@@ -8,7 +29,7 @@
 - 自测新增“计划 8 页、模板 11 页”和“PDF 11 页、计划 8 页”两段；新增 1 页 degraded 与 8/8 真 degraded 两个状态聚合用例，A 全量 24/0。
 - 修正 `degraded_pages` 口径：只数 `pages[].status=degraded`；任意偏差另记 `deviation_pages`；`all_pages_degraded` 严格等于 `all(p.status=="degraded")`，`ALL_PAGES_DEGRADED` 只在 8/8 页 status 全 degraded 时出现。主用例因版面问题修回 `status=ok`。
 - 新增逐页来源映射、数字逐字比对、图号回指三类检查器；`result.json` 增加 `page_sources`、`number_check`、`figure_refs`。
-- 新增 `examples/source_trace.md`、`examples/result_evidence.json`、`examples/gain_compare.json`、`examples/selftest_output.txt`。
+- 新增 `examples/source_trace.md`、`examples/result_evidence.json`、源目录增益汇总（v0.7.2 起移至根 `gain_report.json`）、`examples/selftest_output.txt`。
 - 新增 `references/rubric-map.md` 五维覆盖矩阵；示例用例路径改为相对路径。
 # 变更记录
 

@@ -270,7 +270,7 @@ DEFAULT_CONTRACT = {
         "uncertainties",
         "limits",
     ],
-    "status_enum": ["ok", "partial", "failed"],
+    "status_enum": ["ok", "partial", "insufficient_evidence", "failed"],
     "page_status_enum": ["ok", "degraded", "failed"],
     "page_required_keys": ["index", "role", "claim", "anchors", "fit", "notes_ok", "status"],
 }

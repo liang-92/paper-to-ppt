@@ -375,6 +375,14 @@ def build_result(case, work):
     warn_pages = sorted(dev_pages)
     info_only_pages = sorted(set(deviation_pages) - set(warn_pages))
 
+    table_report = common.read_json(work / "table_check.json") if (work / "table_check.json").exists() else {}
+    table_by_page = {}
+    for row in table_report.get("rows", []) or []:
+        info = table_by_page.setdefault(row.get("page"), {"tables": 0, "rows": 0, "cols": 0})
+        info["tables"] += 1
+        info["rows"] = max(info["rows"], row.get("rows", 0))
+        info["cols"] = max(info["cols"], row.get("cols", 0))
+
     pages = []
     for page in plan["pages"]:
         pid = page["index"]
@@ -395,6 +403,7 @@ def build_result(case, work):
                 "fit": "overflow" if fp.get("overflow") else ("ok" if fp else "unknown"),
                 "notes_ok": bool(page.get("notes", {}).get("notes_ok")),
                 "status": status,
+                "table": table_by_page.get(pid),
                 "coverage": ep.get("coverage", 0.0),
                 "quotes": ep.get("quotes", []),
                 "source_text": {
@@ -410,6 +419,40 @@ def build_result(case, work):
 
     degraded_page_indexes = sorted(p["index"] for p in pages if p["status"] == "degraded")
     all_pages_degraded = bool(pages) and all(p["status"] == "degraded" for p in pages)
+
+    evidence_page_indexes = sorted(
+        p["index"] for p in pages if p["role"] == "evidence" and p["anchors"]
+    )
+    usable_sections = [
+        s
+        for s in index.get("sections", [])
+        if len(s.get("text", "")) >= 30 and not re.match(r"^第\d+页$", s.get("title", ""))
+    ]
+    text_chars = sum(len(s.get("text", "")) for s in index.get("sections", []))
+    min_evidence_pages = int((case.get("deck") or {}).get("min_evidence_pages") or 0)
+    insufficient_reasons = []
+    if any(f.get("code") == "NO_SECTION" for f in index.get("failures", [])):
+        insufficient_reasons.append("NO_SECTIONS_RECOGNIZED")
+    if len(usable_sections) < 2:
+        insufficient_reasons.append("USABLE_SECTIONS_LT_2")
+    if text_chars < 800:
+        insufficient_reasons.append("TEXT_VOLUME_LT_800")
+    if len(evidence_page_indexes) < min_evidence_pages:
+        insufficient_reasons.append(
+            "EVIDENCE_PAGES_%d_LT_MIN_%d" % (len(evidence_page_indexes), min_evidence_pages)
+        )
+    insufficient = bool(insufficient_reasons) and pptx.exists()
+    material = {
+        "paper_pages": index.get("paper", {}).get("pages"),
+        "usable_sections": len(usable_sections),
+        "text_chars": text_chars,
+        "figures": len(index.get("figures", [])),
+        "tables": len(index.get("tables", [])),
+        "evidence_pages": len(evidence_page_indexes),
+        "min_evidence_pages": min_evidence_pages,
+        "coverage_status": "insufficient_evidence" if insufficient else "sufficient",
+        "insufficient_reasons": insufficient_reasons,
+    }
 
     failures = []
     for f in index.get("failures", []):
@@ -430,6 +473,16 @@ def build_result(case, work):
         failures.append({"code": "PAGE_UNBOUND", "detail": "第%d页无证据锚点" % pid})
 
     limits = list(index.get("limits", []))
+    if insufficient:
+        failures.append(
+            {
+                "code": "INSUFFICIENT_EVIDENCE",
+                "detail": "材料不足：%s；已生成可预览的最小稿，但不把短材料伪装成完整演示"
+                % ",".join(insufficient_reasons),
+            }
+        )
+        limits.append("INSUFFICIENT_EVIDENCE")
+        limits.append("INSUFFICIENT_EVIDENCE_REASONS:%s" % ",".join(insufficient_reasons))
     if not pdf_ok:
         limits.append("NO_RENDERER")
     if index["paper"].get("layout") == "two_column":
@@ -478,13 +531,22 @@ def build_result(case, work):
     sections = [s for s in index.get("sections", []) if len(s.get("text", "")) >= 30]
     cited = {a for p in plan["pages"] for a in p.get("anchor_ids", []) if a.startswith("sec:")}
     cov_report = coverage_report(index, plan, work)
-    source_report = source_trace.build(index, plan, emap)
-    section_coverage = cov_report["section_coverage"]
     table_report = common.read_json(work / "table_check.json") if (work / "table_check.json").exists() else {}
+    source_report = source_trace.build(index, plan, emap, table_report)
+    section_coverage = cov_report["section_coverage"]
     for pid in table_report.get("overflow_pages", []) or []:
         failures.append({"code": "TABLE_OVERFLOW", "detail": "第%d页表格行高累计越过安全区" % pid})
+    for pid in table_report.get("missing_table_pages", []) or []:
+        failures.append(
+            {
+                "code": "TABLE_MISSING",
+                "detail": "第%d页带 tab: 锚点但没有真实表格（页面上 tables=0 或行列/非空行不足）" % pid,
+            }
+        )
 
     uncertainties = []
+    if insufficient:
+        uncertainties.append("材料不足以支撑完整演示：%s" % "、".join(insufficient_reasons))
     if index["paper"].get("encrypted"):
         uncertainties.append("加密 PDF，仅按提供密码解析")
     warn_count = len([d for d in deviations["items"] if d.get("severity", "warn") == "warn"])
@@ -503,8 +565,15 @@ def build_result(case, work):
 
     if not source_report["summary"]["pass"]:
         failures.append({"code": "SOURCE_TRACE_INCOMPLETE", "detail": "页面来源、数字逐字或图号回指未全部通过，详见 page_sources/number_check/figure_refs"})
-    hard_fail = any(f["code"] in ("PDF_ENCRYPTED", "PDF_LIB_MISSING", "NO_SECTION") for f in failures)
-    status = "failed" if hard_fail or not pptx.exists() else ("partial" if (not pdf_ok or failures) else "ok")
+    hard_fail = any(f["code"] in ("PDF_ENCRYPTED", "PDF_LIB_MISSING") for f in failures)
+    contract_enum = (case.get("output_contract") or {}).get("status_enum") or common.DEFAULT_CONTRACT["status_enum"]
+    if not pptx.exists() or hard_fail:
+        status = "failed"
+    elif insufficient:
+        # 平台契约若只允许 ok/partial/failed，降级为 partial，但 coverage_status 仍明确写出不足。
+        status = "insufficient_evidence" if "insufficient_evidence" in contract_enum else "partial"
+    else:
+        status = "partial" if (not pdf_ok or failures) else "ok"
     conflict_report = common.read_json(work / "conflicts.json") if (work / "conflicts.json").exists() else {}
 
     result = {
@@ -527,6 +596,9 @@ def build_result(case, work):
         "warn_page_indexes": warn_pages,
         "info_only_page_indexes": info_only_pages,
         "all_pages_degraded": all_pages_degraded,
+        "evidence_page_indexes": evidence_page_indexes,
+        "coverage_status": material["coverage_status"],
+        "material": material,
         "template_layout_pages": template_stats.get("layout_pages", 0),
         "template_placeholder_pages": template_stats.get("placeholder_pages", 0),
         "template_textbox_only_pages": template_stats.get("textbox_only_pages", 0),
@@ -562,8 +634,11 @@ def build_result(case, work):
         ],
         "evidence": {
             "coverage": emap["global"]["coverage"],
+            "coverage_status": material["coverage_status"],
             "coverage_definition": "槽位填满率：有锚点的内容页 / 内容页总数，反映预算是否被填满，不反映论文要点是否讲到",
             "slot_fill_rate": emap["global"]["coverage"],
+            "evidence_page_coverage": round(len(evidence_page_indexes) / max(1, min_evidence_pages), 3),
+            "evidence_page_coverage_definition": "有证据锚点的 evidence 页数 / deck.min_evidence_pages；材料不足时此值小于 1",
             "section_coverage": section_coverage,
             "section_coverage_definition": "章节级兜底：被至少一页引用的论证链章节 / 论证链章节总数（排除参考文献、致谢、附录）；内容是否完整以 point_coverage 为准",
             "section_coverage_detail": {"section_coverage": cov_report["section_coverage"], "counts": cov_report["counts"], "uncovered": cov_report["uncovered"], "excluded": cov_report["excluded_sections"]},

@@ -241,6 +241,111 @@ def collect_page(page, base):
     return lines, figures, tables, equations, consumed
 
 
+def parse_table_grid(lines, caption_line):
+    """从表注相邻的多列文本行还原表格网格：同一水平带 >=2 个单元格成行，连续多列行成表。
+
+    仅处理文本层可还原的简单表格；返回 None 时调用方退回 text_region 记录并降级处理。
+    """
+    cap = caption_line["bbox"]
+    cand = []
+    for line in lines:
+        box = line["bbox"]
+        if box[1] < cap[3] and box[3] > cap[1]:
+            continue  # 与表注同一水平带
+        text = line["text"].strip()
+        if not text or len(text) > 40 or text.endswith("。"):
+            continue
+        if len(text) > 10 and "。" in text:
+            continue
+        if CAP_FIG_RE.match(text) or CAP_TAB_RE.match(text):
+            continue
+        cand.append(line)
+
+    rows = []
+    for line in sorted(cand, key=lambda l: ((l["bbox"][1] + l["bbox"][3]) / 2.0, l["bbox"][0])):
+        yc = (line["bbox"][1] + line["bbox"][3]) / 2.0
+        for row in rows:
+            if abs(row["y"] - yc) <= 4.0:
+                row["cells"].append(line)
+                row["y"] = sum((c["bbox"][1] + c["bbox"][3]) / 2.0 for c in row["cells"]) / len(row["cells"])
+                break
+        else:
+            rows.append({"y": yc, "cells": [line]})
+    multi = [r for r in rows if len(r["cells"]) >= 2]
+    if not multi:
+        return None
+    multi.sort(key=lambda r: r["y"])
+
+    def gap_to_caption(row):
+        top = min(c["bbox"][1] for c in row["cells"])
+        bot = max(c["bbox"][3] for c in row["cells"])
+        if bot <= cap[1]:
+            return cap[1] - bot
+        if top >= cap[3]:
+            return top - cap[3]
+        return 0.0
+
+    seed = min(multi, key=gap_to_caption)
+    if gap_to_caption(seed) > 120:
+        return None
+    idx = multi.index(seed)
+    block = [seed]
+
+    def row_span(row):
+        return min(c["bbox"][1] for c in row["cells"]), max(c["bbox"][3] for c in row["cells"])
+
+    seed_below = row_span(seed)[0] >= cap[3] - 1
+    for j in range(idx - 1, -1, -1):
+        if seed_below and row_span(multi[j])[1] <= cap[1] + 1:
+            break
+        if multi[j + 1]["y"] - multi[j]["y"] <= 45:
+            block.insert(0, multi[j])
+        else:
+            break
+    for j in range(idx + 1, len(multi)):
+        if (not seed_below) and row_span(multi[j])[0] >= cap[3] - 1:
+            break
+        if multi[j]["y"] - multi[j - 1]["y"] <= 45:
+            block.append(multi[j])
+        else:
+            break
+
+    xs = sorted(c["bbox"][0] for row in block for c in row["cells"])
+    clusters = []
+    for x in xs:
+        if clusters and x - clusters[-1][-1] <= 12:
+            clusters[-1].append(x)
+        else:
+            clusters.append([x])
+    col_x = [min(c) for c in clusters]
+    ncol = len(col_x)
+    if ncol < 2:
+        return None
+    grid = []
+    used = []
+    for row in block:
+        vals = [""] * ncol
+        for cell in sorted(row["cells"], key=lambda c: c["bbox"][0]):
+            ci = min(range(ncol), key=lambda i: abs(cell["bbox"][0] - col_x[i]))
+            vals[ci] = (vals[ci] + " " + cell["text"]).strip() if vals[ci] else cell["text"]
+            used.append(cell)
+        grid.append(vals)
+    if len(grid) < 2 or any(not v for v in grid[0]):
+        return None
+    x0 = min(c["bbox"][0] for c in used)
+    y0 = min(c["bbox"][1] for c in used)
+    x1 = max(c["bbox"][2] for c in used)
+    y1 = max(c["bbox"][3] for c in used)
+    return {
+        "columns": grid[0],
+        "rows": grid[1:],
+        "row_count": len(grid),
+        "col_count": ncol,
+        "bbox": [round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)],
+        "grid_lines": used,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", required=True)
@@ -326,11 +431,23 @@ def main():
         if pno == 1:
             consumed = set(consumed) | front_idx
 
+        # 表格网格：表注相邻的多列文本行还原成行列，同时把单元格行从正文里剔除
+        grid_by_tab = {}
+        grid_line_ids = set()
+        for item in tabs:
+            grid = parse_table_grid(lines, item["line"])
+            if grid:
+                grid_by_tab[id(item)] = grid
+                grid_line_ids.update(id(l) for l in grid["grid_lines"])
+
         # 正文行：排除图注、表注、图内标签与表格单元格（字号明显偏小）
         body = [
             l
             for l in lines
-            if l["size"] >= base * 0.88 and not CAP_FIG_RE.match(l["text"]) and not CAP_TAB_RE.match(l["text"])
+            if l["size"] >= base * 0.88
+            and not CAP_FIG_RE.match(l["text"])
+            and not CAP_TAB_RE.match(l["text"])
+            and id(l) not in grid_line_ids
         ]
 
         for item in figs:
@@ -397,6 +514,10 @@ def main():
                 context = join_parts(above[-4:])[:600]
             elif body_below:
                 context = join_parts(body_below[:4])[:600]
+            grid = grid_by_tab.get(id(item))
+            grid_text = ""
+            if grid:
+                grid_text = " ".join(grid["columns"] + [" ".join(r) for r in grid["rows"]])
             index["tables"].append(
                 {
                     "id": aid,
@@ -404,9 +525,12 @@ def main():
                     "caption": item["caption"],
                     "page": pno,
                     "bbox": [round(v, 1) for v in line["bbox"]],
-                    "text": region_text[:1200],
+                    "text": (grid_text or region_text)[:1200],
                     "context": context,
-                    "kind": "text_region",
+                    "kind": "text_grid" if grid else "text_region",
+                    "columns": grid["columns"] if grid else [],
+                    "rows": grid["rows"] if grid else [],
+                    "grid_bbox": grid["bbox"] if grid else None,
                 }
             )
             if section is not None:
