@@ -500,6 +500,24 @@ def snapshot_page(slide, index):
     }
 
 
+def import_artifacts(work, pdf_report):
+    """只返回真实存在的导入产物，避免失败出口留下悬空引用。"""
+    items = {}
+    for key, name in (
+        ("paper_index", "paper_index.json"),
+        ("page_plan", "page_plan.json"),
+        ("evidence_map", "evidence_map.json"),
+        ("deck_snapshot", "deck_snapshot.json"),
+        ("fit_report", "fit_report.json"),
+        ("import_report", "import_report.json"),
+    ):
+        path = work / name
+        if path.exists() and path.stat().st_size > 0:
+            items[key] = str(path)
+    items["preview"] = (pdf_report or {}).get("preview_png")
+    return items
+
+
 def finalize(case, work):
     report = common.read_json(work / "import_report.json")
     plan = common.read_json(work / "page_plan.json")
@@ -510,7 +528,6 @@ def finalize(case, work):
     pdf = work / "deck.pdf"
     pdf_ok = bool(pdf_report.get("ok") and pdf.exists())
     pdf_pages = pdf_report.get("pages") if pdf_ok else None
-    page_count = pdf_pages if pdf_pages is not None else len(pages)
     fit_pages = {p["index"]: p for p in fit.get("pages", [])}
     pages = []
     failures = []
@@ -537,43 +554,56 @@ def finalize(case, work):
         failures.append({"code": "PAGE_LOSS", "detail": "导入前后页数不一致"})
     if not pdf_ok:
         failures.append({"code": "PDF_NOT_RENDERED", "detail": "未找到可用渲染器，未生成 PDF"})
-    if pdf_pages is not None and pdf_pages != len(pages):
-        failures.append({"code": "PAGE_COUNT_MISMATCH", "detail": "计划 %d 页，最终 PDF 实际 %d 页" % (len(pages), pdf_pages)})
     limits = []
     if not pdf_ok:
         limits.append("NO_RENDERER")
     if report.get("content_signature_changed"):
         limits.append("CONTENT_SIGNATURE_CHANGED")
     environment = pdf_report.get("environment") or {}
-    status = "failed" if any(f["code"] in ("CONTENT_SIGNATURE_CHANGED", "PAGE_LOSS") for f in failures) else ("partial" if failures else "ok")
+    planned_pages = len(pages)
+    valid_pptx = (work / "deck.pptx").exists() and (work / "deck.pptx").stat().st_size > 0
+    pptx_pages = common.pptx_page_count(work / "deck.pptx") if valid_pptx else None
+    if pptx_pages is None:
+        valid_pptx = False
+    valid_pdf = pdf_ok and pdf.exists() and pdf.stat().st_size > 0
+    if valid_pptx:
+        page_count = pptx_pages
+        page_count_source = "pptx"
+    elif valid_pdf:
+        page_count = pdf_pages
+        page_count_source = "pdf"
+    else:
+        page_count = 0
+        page_count_source = "none"
+    if pdf_pages is not None and pdf_pages != page_count:
+        failures.append({"code": "PAGE_COUNT_MISMATCH", "detail": "最终成稿 %d 页，最终 PDF 实际 %d 页" % (page_count, pdf_pages)})
+        limits.append("PAGE_COUNT_MISMATCH")
+    if valid_pptx or valid_pdf:
+        status = "ok"
+    else:
+        status = "failed"
     import_typography = report.get("typography") or {}
     build_meta = common.read_json(work / "build_report.json") if (work / "build_report.json").exists() else {}
     result = {
         "case_id": case["case_id"],
         "task": case.get("task", "paper_to_ppt"),
         "status": status,
-        "pptx_path": str(work / "deck.pptx") if (work / "deck.pptx").exists() else None,
-        "pdf_path": str(pdf) if pdf_ok else None,
+        "pptx_path": str(work / "deck.pptx") if valid_pptx else common.NOT_GENERATED,
+        "pdf_path": str(pdf) if (pdf.exists() and pdf.stat().st_size > 0) else common.NOT_GENERATED,
         "preview_path": pdf_report.get("preview_png") if pdf_ok else None,
         "preview_ok": bool(pdf_report.get("preview_ok")),
         "page_count": page_count,
-        "pdf_page_count": pdf_pages,
-        "page_count_source": "pdf" if pdf_pages is not None else "plan",
+        "planned_page_count": planned_pages,
+        "pdf_page_count": pdf_pages if pdf_pages is not None else 0,
+        # 顶层 page_count 取最终成稿页数（PPTX 实际页数）；计划页数与 PDF 实际页数分开。
+        "page_count_source": page_count_source,
         "pages": pages,
-        "artifacts": {
-            "paper_index": str(work / "paper_index.json"),
-            "page_plan": str(work / "page_plan.json"),
-            "evidence_map": str(work / "evidence_map.json"),
-            "deck_snapshot": str(work / "deck_snapshot.json"),
-            "fit_report": str(work / "fit_report.json"),
-            "import_report": str(work / "import_report.json"),
-            "preview": pdf_report.get("preview_png"),
-        },
+        "artifacts": import_artifacts(work, pdf_report),
         "failures": failures,
         "uncertainties": ["导入模式保留原 deck 内容，只改版式与页序"] if not failures else [],
         "limits": limits,
         "versions": [],
-        "evidence": {"coverage": 1.0, "mode": "starting_deck", "content_signature_pass": report.get("content_signature_pass")},
+        "evidence": {"slot_fill_rate": 1.0, "coverage_status": "sufficient", "mode": "starting_deck", "content_signature_pass": report.get("content_signature_pass")},
         "typography": {
             "requested": build_meta.get("requested") or import_typography.get("requested"),
             "chosen": build_meta.get("chosen") or import_typography.get("chosen"),

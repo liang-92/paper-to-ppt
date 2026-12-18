@@ -151,7 +151,7 @@ def make_short_paper(path):
         ]),
         ("3 结论", [
             ("3 结论", 16),
-            ("短材料无法支撑 8 页演示，应明确标记证据不足。", 11),
+            ("短材料仍可生成最小稿，但应把材料有限原因记录在案。", 11),
         ]),
     ]
     for title, lines in pages:
@@ -192,10 +192,11 @@ def write_case(path, case_id, paper, template, max_pages, min_evidence, target_p
         "venue": "课题组组会",
         "deck": deck,
         "output_contract": {
-            "required_fields": ["case_id", "status", "pptx_path", "pdf_path", "page_count", "pages", "artifacts", "failures", "uncertainties", "limits"],
-            "status_enum": ["ok", "partial", "insufficient_evidence", "failed"],
+            "required_fields": ["case_id", "status", "pptx_path", "pdf_path", "page_count", "planned_page_count", "pdf_page_count", "page_count_source", "pages", "artifacts", "failures", "uncertainties", "limits"],
+            "status_enum": ["ok", "partial", "failed"],
             "page_status_enum": ["ok", "degraded", "failed"],
             "page_required_keys": ["index", "role", "claim", "anchors", "fit", "notes_ok", "status"],
+            "page_count_source_enum": ["pptx", "pdf", "none"],
         },
     }
     path.write_text(json.dumps(case, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

@@ -1,10 +1,11 @@
 {
-  "case_id": "evidence_v0.7.2",
+  "case_id": "evidence_v0.7.8",
   "main_case": {
     "status": "ok",
     "page_count": 8,
+    "planned_page_count": 8,
     "pdf_page_count": 8,
-    "page_count_source": "pdf",
+    "page_count_source": "pptx",
     "preview_ok": true,
     "template_slides_removed": 11,
     "degraded_pages": 0,
@@ -15,27 +16,106 @@
     "template_placeholder_pages": 8,
     "template_textbox_only_pages": 0,
     "limits": [],
+    "failures": [],
     "pages_status": {
-      "ok": 8,
-      "degraded": 0
+      "ok": 8
+    },
+    "narrative": {
+      "clarity_pass": true,
+      "clarity_score": 1.0,
+      "claim_coverage": 1.0,
+      "claim_uniqueness": 1.0,
+      "role_tag_coverage": 1.0,
+      "role_tag_pages": 8,
+      "role_sequence": [
+        "cover",
+        "problem",
+        "method",
+        "evidence",
+        "evidence",
+        "evidence",
+        "conclusion",
+        "backup"
+      ],
+      "thesis": "论文主线：N-TiO2/生物炭复合材料光催化降解四环素的机制与性能摘要"
+    },
+    "notes_audit": {
+      "pass": true,
+      "pages_checked": 8,
+      "duplicate_count": 0,
+      "duplicate_rate": 0.0,
+      "duplicate_pages": []
+    },
+    "template_audit": {
+      "deviations_total": 22,
+      "placeholder_deviation_recorded": true,
+      "all_pages_template_layout": true,
+      "template_layout_pages": 8,
+      "template_placeholder_pages": 8,
+      "template_textbox_only_pages": 0,
+      "by_code": {
+        "BODY_BOX_RESIZED": 8,
+        "FOOTER_TEXTBOX": 8,
+        "PICTURE_NO_PLACEHOLDER": 2,
+        "CAPTION_TEXTBOX": 3,
+        "TABLE_INSERTED": 1
+      }
+    },
+    "page_anchor_summary": {
+      "page_anchor_pass": true,
+      "content_pages_total": 7,
+      "content_pages_with_paper_anchor": 7
+    },
+    "figure_ref_audit": {
+      "asset_ref_pass_rate": 1.0,
+      "asset_refs_resolved": 4,
+      "asset_refs_total": 4,
+      "figure_refs_resolved": 2,
+      "figure_refs_total": 2,
+      "table_refs_resolved": 2,
+      "table_refs_total": 2,
+      "numbering_ok": true,
+      "number_duplicates": [],
+      "caption_number_mismatches": []
+    },
+    "coverage_semantics": {
+      "consistent": true,
+      "content_coverage": 1.0,
+      "coverage_status": "sufficient",
+      "definition": "coverage_status 只表示材料充分性（limited=材料量/证据页不足），slot_fill_rate 表示页面锚点槽位填满率，content_coverage 表示要点命中率；三者分名分义，result.json 不再输出含糊的 numeric coverage 别名",
+      "material_status": "sufficient",
+      "slot_fill_rate": 1.0
     }
   },
   "short_case": {
-    "status": "insufficient_evidence",
-    "coverage_status": "insufficient_evidence",
+    "status": "ok",
+    "coverage_status": "limited",
     "page_count": 2,
+    "planned_page_count": 2,
     "pdf_page_count": 2,
+    "page_count_source": "pptx",
     "preview_ok": true,
+    "slot_fill_rate": 1.0,
+    "content_coverage": 1.0,
+    "coverage_semantics": {
+      "consistent": true,
+      "content_coverage": 1.0,
+      "coverage_status": "limited",
+      "definition": "coverage_status 只表示材料充分性（limited=材料量/证据页不足），slot_fill_rate 表示页面锚点槽位填满率，content_coverage 表示要点命中率；三者分名分义，result.json 不再输出含糊的 numeric coverage 别名",
+      "material_status": "limited",
+      "slot_fill_rate": 1.0
+    },
     "evidence_page_coverage": 0.0,
     "material": {
-      "coverage_status": "insufficient_evidence",
+      "coverage_status": "limited",
       "evidence_pages": 0,
       "figures": 0,
-      "insufficient_reasons": [
+      "material_notes": [
         "USABLE_SECTIONS_LT_2",
         "TEXT_VOLUME_LT_800",
         "EVIDENCE_PAGES_0_LT_MIN_3"
       ],
+      "material_status": "limited",
       "min_evidence_pages": 3,
       "paper_pages": 3,
       "tables": 0,
@@ -43,31 +123,41 @@
       "usable_sections": 1
     },
     "failure_codes": [
-      "INSUFFICIENT_EVIDENCE"
+      "MATERIAL_LIMITED"
     ],
     "limits": [
       "论文未识别到图或表，证据页只能引用章节与数字",
-      "INSUFFICIENT_EVIDENCE",
-      "INSUFFICIENT_EVIDENCE_REASONS:USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3"
+      "MATERIAL_LIMITED:USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3"
     ]
   },
   "source_trace": {
+    "asset_numbering_ok": true,
+    "asset_ref_pass_rate": 1.0,
+    "asset_refs_resolved": 4,
+    "asset_refs_total": 4,
     "bullets_context": 1,
     "bullets_mapped": 21,
     "bullets_total": 22,
     "citation_numbers": 11,
+    "content_pages_total": 7,
+    "content_pages_with_paper_anchor": 7,
     "figure_ref_pass_rate": 1.0,
-    "figure_refs_resolved": 3,
-    "figure_refs_total": 3,
+    "figure_refs_only_resolved": 2,
+    "figure_refs_only_total": 2,
+    "figure_refs_resolved": 4,
+    "figure_refs_total": 4,
     "figures_bound": 3,
     "figures_total": 3,
-    "missing_numbers": [],
     "number_pass_rate": 1.0,
     "numbers_total": 41,
     "numbers_verbatim": 41,
+    "page_anchor_pass": true,
     "pages": 8,
     "pass": true,
-    "unmapped_bullets": []
+    "table_refs_resolved": 2,
+    "table_refs_total": 2,
+    "unmapped_bullets": [],
+    "missing_numbers": []
   },
   "table_check": {
     "tables": 1,
@@ -106,14 +196,19 @@
         "sum_row_height": 102.0
       }
     ],
-    "ok": true,
-    "page5_table_rendered": true,
-    "selftest_negative_delete_table_rc": 5
+    "ok": true
   },
   "figure_refs": {
-    "pass_rate": 1.0,
-    "resolved": 3,
-    "total": 3
+    "asset_ref_pass_rate": 1.0,
+    "asset_refs_resolved": 4,
+    "asset_refs_total": 4,
+    "figure_refs_resolved": 2,
+    "figure_refs_total": 2,
+    "table_refs_resolved": 2,
+    "table_refs_total": 2,
+    "numbering_ok": true,
+    "number_duplicates": [],
+    "caption_number_mismatches": []
   },
   "renderer": {
     "attempts": [
@@ -165,7 +260,7 @@
     "selected_stage": "libreoffice"
   },
   "selftest": {
-    "passed": 25,
+    "passed": 32,
     "failed": 0,
     "determinism": true
   }

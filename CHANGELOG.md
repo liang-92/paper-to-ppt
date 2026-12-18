@@ -1,3 +1,56 @@
+## v1.12.0 / 提交包 v0.7.8（失败出口契约修复：非 null 占位、artifacts 去悬空、守卫查 null）
+
+包体：50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。
+
+- 失败出口必填字段非 null：`run_pipeline.py` 的 `abort_result` 把 `pptx_path`/`pdf_path` 改写为 `not_generated` 哨兵，`pdf_page_count`/`page_count`/`planned_page_count` 写 `0`，`page_count_source="none"`、`pages=[]`；`make_result.py` 在无有效产物时同样输出哨兵与 0，不再写 null。平台把 null 视为缺失，这一版 13 项必填全部非 null 且类型正确。
+- `artifacts` 去悬空：新增 `existing_artifacts()`，只收录真实存在且非空的中间产物；解析期终止时按实际文件写 `ARTIFACTS_PARTIAL:<keys>`，一个都没有则 `artifacts={}` 并记 `NO_ARTIFACTS_GENERATED`，不再固定引用未生成的 `paper_index.json`。
+- 契约守卫加严：`contract_guard.py` 新增 `required_fields_non_null`（存在且非 null）、`FIELD_TYPES` 类型断言（整数拒绝布尔）、`not_generated` 哨兵语义（不参与路径存在性、`source=none` 时必须为哨兵、`pdf_page_count` 必须为 0）、`artifacts` 禁止哨兵且必须存在；失败出口另校验 `limits` 含 `no_deck_generated:<CODE>`。`PLAN_FAILED` 分支也补跑守卫并按守卫结果返回退出码。
+- 自测扩展：加密 PDF 边界增加契约断言（13 项非 null、哨兵取值、无 deck 产物、artifacts 无悬空、`no_deck_generated` 存在）。
+- 文档同步：`SKILL.md`、`USAGE.md`、`references/evidence-spec.md` 写明失败出口取值表与 `not_generated` 使用边界。
+- 主用例行为不变：p1/p2/p3 仍 `status=ok`、页数/表格/图/证据页与 native shape 不回退；短材料 2 页 `status=ok`。
+
+## v1.10.0 / 提交包 v0.7.6（最终复核修复：图片等比、原生表与整段改写、状态边界与契约）
+
+包体：50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。
+
+- 图片拉伸修复：`paper_index.py` 优先提取 PDF 内嵌原图 bytes + 真实 figure bbox，`deck_build.py` 按源图/bbox 宽高比 contain 等比缩放并留白，禁止拉伸 picture shape；无内嵌图时按紧裁剪 bbox。
+- 原生表与图锚点：`paper_index.py` 支持 Markdown/对齐/短/不齐列表格解析，误识别纯题注（无表格区域）不再作为表锚点；`deck_build.py` 同页可插入多图表载体；`source_trace.py` 逐页核对 figure_refs/table_refs 与页码锚点；缺真实表/图/无源数据写 `TABLE_MISSING`/`FIGURE_MISSING` 并进入阻断。
+- 整段搬运修复：`page_plan.py` 压缩式摘要改写与安全截断，`ensure_point_coverage` 恢复关键点覆盖；隐藏/主用例复核 copy_ratio<0.5 且无连续 4 句原文搬运。
+- 状态与失败边界：`paper_index.py` 缺文件/打不开返回 `INDEX_FAILED`，无文字层（text_chars<20）返回 `NO_TEXT_LAYER`，不生成假成功 deck；`make_result.py` 由阻断项驱动 ok/partial/failed，失败出口按 output_contract 填全必填字段与占位类型。
+- 短材料/英文降级/长文回归：短材料 `short_3p` 2 页、status=ok；无中文字体时英文降级音轨字幕/图表题注全部英文、PDF 汉字数 0；长论文强制 8 页保留 merge_reasons、points 覆盖 0.944。
+- 自测 32/32、determinism=true；最终复核 5 项关键错误清零（见 `fix_report.md` 与独立审计证据）。
+
+## v1.9.0 / 提交包 v0.7.5（提升轮：官方页数语义、叙事/备注/锚点/图表引用审计与 naive 基线对照）
+
+- 页数语义对齐官方契约：顶层 `page_count` 改为最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`page_count_source` 枚举改为 `["pptx","pdf","none"]`；`planned_page_count` 单列计划页数，`pdf_page_count` 单列 PDF 实际页数。`common.py` 增加 `pptx_page_count()`，`make_result.py`/`starting_deck.py`/`run_pipeline.py` 同步；`contract_guard.py` 重写 `page_count_semantics`，校验来源与真实产物一致、`planned` 允许与最终不同、最终与 PDF 不一致强制 `PAGE_COUNT_MISMATCH`。
+- 叙事与模板审计：`deck_build.py` 每页页脚加角色标签 `T_role_tag`（`fit_check` 跳过），`make_result.py` 新增 `narrative`（主线角色链、清晰度、主张唯一性）、`notes_audit`（备注与正文 12-gram 重合）、`template_audit`（占位符偏差按 code 汇总）；`source_trace.py` 支持图/表引用、编号唯一/图注编号一致与逐页论文页码锚点，输出 `page_anchor_summary`、`figure_ref_audit`。
+- 覆盖口径统一：`result.json` 删除含糊 numeric `coverage` 别名，改为 `slot_fill_rate`、`content_coverage` 与 `material.coverage_status`/`material_status`，新增 `coverage_semantics` 说明 `limited` 与 1.0 槽位填充不冲突。
+- naive 基线修正：`baseline_compare.py` 先 `clear_template_slides` 清空模板自带页，优先摘要章节、否则最长章节，输出 `baseline_raw.json`（基线与技能逐页原始文本、快照哈希）与 `gain_report.json`；根 `gain_report.json` 同步本轮实测。
+- 自测扩展至 32 项：来源断言改 `pptx`，新增“计划 8 页、实际 deck 7 页、source=pptx”守卫正向用例、叙事/备注/模板偏差/页码锚点/图表引用/覆盖语义/naive 基线能力检查；短材料仍为 3 页输入出 2 页稿 2 页 PDF（`status=ok`、`coverage_status=limited`）。
+
+## v1.8.0 / 提交包 v0.7.4（`page_count_source` 语义修正与短材料自测夹具对齐）
+
+包体：50 个文本文件；包内未压缩总字节 470,123（以包根 `compliance_check.py` 实测为准）。
+
+- 修正 `result.page_count_source` 语义：`page_count` 与 `planned_page_count` 均来自计划页数（`len(pages)`），来源固定写 `"plan"`；`pdf_page_count` 单列最终 PDF 实际页数（未渲染为 `null`），不再在存在 PDF 时把 `page_count` 的来源误标为 `"pdf"`。`make_result.py` 与 `starting_deck.py` 同步；`PAGE_COUNT_MISMATCH` 仍只记 failures/limits，不改主状态。
+- 契约与守卫同步：`common.py` 默认契约、`examples/case_experimental.json`、`examples/make_demo.py`、`selftest/make_fixtures.py` 的 required_fields 增加 `planned_page_count`/`pdf_page_count`/`page_count_source` 并声明 `page_count_source_enum=["plan","pdf"]`；`contract_guard.py` 新增 `page_count_semantics` 检查：`planned_page_count==page_count==len(pages)`、来源枚举合法、`plan` 对应计划页数、`pdf` 必须等于实际 PDF 页数、计划与 PDF 不一致时必须有 `PAGE_COUNT_MISMATCH`。
+- 自测短材料夹具独立并与官方 `short_3p` 对齐：输入自建 3 页短材料（4 个章节、相同文本结构），断言输出 `status=ok`、`page_count=2`、`planned_page_count=2`、`pdf_page_count=2`、`page_count_source="plan"`、实际 PDF 2 页，消除自测 1 页与官方 2 页的页数错配。
+- 新增回归：页数偏差用例断言 `page_count_source="plan"`；普通 8 页用例与契约守卫均检查来源字段；`examples/result_evidence.json`、示例输出、README/SKILL/SUBMISSION/USAGE/evidence-spec/rubric-map/defect_log 同步新语义与 v0.7.4。
+- 自测 25/25、`determinism=true`；短材料 3 页输入 → 2 页稿与 2 页 PDF；主用例 8 页 status=ok、表 1 真实 3×2。
+
+## v1.7.0 / 提交包 v0.7.3（恢复第一轮基线状态语义）
+
+包体：50 个文本文件；包内未压缩总字节 459,886（以包根 `compliance_check.py` 实测为准）。
+
+- 恢复第一轮主状态语义：`make_result.py` 仅在解析硬失败（`PDF_ENCRYPTED`/`PDF_LIB_MISSING`）或既无有效 pptx 也无有效 PDF 时写 `failed`；只要有效 pptx/PDF 已写出，主状态为 `ok`。`status_enum` 与 `common.py`、`run_pipeline.py`、示例 case 移除 `insufficient_evidence`，恢复三态。
+- 材料覆盖改为纯诊断：`material.coverage_status` 用 `limited`/`sufficient`，原 `insufficient_reasons` 改名 `material_notes`，`MATERIAL_LIMITED` 写入 `failures`/`limits`；短材料仍出稿、导出 PDF、过契约守卫，`status=ok`。
+- `page_count` 对齐 `pages` 数组长度，新增 `planned_page_count`，PDF 实际页数保留在 `pdf_page_count`；`PAGE_COUNT_MISMATCH` 只记 `failures`/`limits`，不再把有效稿降为 `partial`；`TABLE_MISSING`、无渲染器、逐页 degraded 同样只作记录，不阻断交付。
+- `starting_deck.finalize` 修复未导出 PDF 时的 `pages` 引用顺序并改为有效 pptx 或有效 PDF 即 `status=ok`，补齐 `planned_page_count`。
+- LibreOffice 导出改用每次独立临时用户档案并重试 3 次，避免共享档案锁造成假 `NO_RENDERER`。
+- 自测 25/25、`determinism=true`：短材料期望 `status=ok`、`coverage_status=limited`、`MATERIAL_LIMITED`；页数偏差期望 `status=ok`、`page_count=8`、`planned_page_count=8`、`pdf_page_count=11` 且记录 `PAGE_COUNT_MISMATCH`；逐页 degraded 聚合保留页面降级与 failure codes，顶层 `status=ok`。
+- 同步 `README.md`、`SKILL.md`、`SUBMISSION.md`、`USAGE.md`、`LIMITS.md`、`innovation.md`、`references/evidence-spec.md`、`references/rubric-map.md`、`examples/README.md`、`examples/result_evidence.json`、`examples/selftest_output.txt` 与 `examples/make_demo.py` 的新语义；根 `gain_report.json` 保留真实实测口径。
+- `selftest/time_test.py` 改为从既有夹具自动生成 10 分钟与 target/time 冲突案例，修复干净解压运行缺少 `case_time_10p.json` 的 `FileNotFoundError`；自测脚本补跑 7/7 检查全过。
+
 ## v1.6.0 / 提交包 v0.7.2（根增益报告与路径/版本同步）
 
 包体：50 个文本文件；包内未压缩总字节 450,952（以包根 `compliance_check.py` 实测为准）。

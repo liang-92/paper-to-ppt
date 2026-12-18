@@ -1,191 +1,187 @@
 {
+  "report_version": "v0.7.8",
+  "n": 3,
   "method": {
-    "without_skill": "确定性 naive 基线：按章节把原文句子直接堆到一页，不绑定锚点、不写备注、不按要点裁剪",
-    "with_skill": "paper-to-ppt 主路径：论文索引、页计划、证据映射、长度控制、备注生成、图注绑定",
+    "without_skill": "确定性 naive 摘要贴页基线：先 clear_template_slides 清空模板自带页，再优先摘要章节（无摘要则最长章节）把原句直接贴到一页，不绑定锚点、不写备注、不按要点裁剪",
+    "with_skill": "paper-to-ppt 主路径：论文索引、页计划、证据映射与页码锚点、叙事角色标签、备注去重、长度控制、图表引用与编号核对",
     "controlled": [
       "同一篇论文",
       "同一模板",
       "同一页数上限",
-      "同一套溢出与数字检查器"
+      "同一套溢出与数字检查器",
+      "基线先清模板页，保留基线与技能逐页原文 baseline_raw.json"
     ],
-    "caveat": "这是可复现的 naive 基线对照，不是同一 LLM 提示词切换 Skill 的 A/B；本机没有模型接口，不伪造同提示词输出"
+    "caveat": "这是可复现的 naive 摘要贴页基线对照，不是同一 LLM 提示词切换 Skill 的 A/B；本机没有模型接口，不伪造同提示词输出"
   },
-  "n": 3,
   "runs": [
     {
       "case_id": "example_long10_8p",
-      "paper_pages": 10,
-      "baseline_pages": 12,
+      "case_source": "examples/case_experimental.json",
+      "template_slides_cleared": true,
+      "baseline_source_kind": "longest_section",
+      "baseline_pages": 1,
       "skill_pages": 8,
-      "page_evidence_coverage": [
-        0.0,
-        1.0
-      ],
-      "number_traceable_rate": [
-        0.0,
-        1.0
-      ],
-      "notes_valid_rate": [
-        0.0,
-        1.0
-      ],
-      "overflow_rate": [
-        0.0,
-        0.0
-      ],
-      "avg_chars_per_page": [
-        13.0,
-        88.4
-      ],
-      "skill_status": "ok",
-      "source": "examples/_run/long/gain_report.json"
+      "baseline_pptx_sha256": "20a8179c14ec3708a5fe80493293e44289c0fa7bbd1b95a128045e7050b6e09b",
+      "skill_pptx_sha256": "dd23974e299635ab2e5301f604a7d92e1dd34969ff7049c18d0fb4ed8ab26cab",
+      "summary_sha256": "9a2eb7173657f9923524df64f16b0f8f984d60d29d9f27e8d6fd6a78ec891af3",
+      "metrics": {
+        "备注有效率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        },
+        "平均每页字数": {
+          "baseline": 137.0,
+          "skill": 96.4
+        },
+        "数字原文吻合率": {
+          "baseline": 1.0,
+          "skill": 1.0
+        },
+        "数字可回溯率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        },
+        "溢出率": {
+          "baseline": 0.0,
+          "skill": 0.0
+        },
+        "页数": {
+          "baseline": 1,
+          "skill": 8
+        },
+        "页级证据覆盖率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        }
+      }
     },
     {
-      "case_id": "case_exp_8p",
-      "paper_pages": 3,
-      "baseline_pages": 2,
+      "case_id": "case_exp_12p",
+      "case_source": "selftest case_exp_12p",
+      "template_slides_cleared": true,
+      "baseline_source_kind": "abstract",
+      "baseline_pages": 1,
       "skill_pages": 8,
-      "page_evidence_coverage": [
-        0.0,
-        1.0
-      ],
-      "number_traceable_rate": [
-        0.0,
-        1.0
-      ],
-      "notes_valid_rate": [
-        0.0,
-        1.0
-      ],
-      "overflow_rate": [
-        0.0,
-        0.0
-      ],
-      "avg_chars_per_page": [
-        213.0,
-        126.2
-      ],
-      "skill_status": "ok",
-      "source": "examples/_run/gain_case_exp_8p/gain_report.json"
+      "baseline_pptx_sha256": "227aaa3f715f3d6fc3d6443bc2046aac3a50f214db490e2baa8fbc8e1b01ef71",
+      "skill_pptx_sha256": "d4229abab8083271f5f8d3e7a6123e43bcac648fe2cc4012f628093e1f597961",
+      "summary_sha256": "9fded57b2fc00b971080ea678c8ee5a3c5044d354f2c6071bf68d74f71eb3c77",
+      "metrics": {
+        "备注有效率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        },
+        "平均每页字数": {
+          "baseline": 254.0,
+          "skill": 126.2
+        },
+        "数字原文吻合率": {
+          "baseline": 1.0,
+          "skill": 1.0
+        },
+        "数字可回溯率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        },
+        "溢出率": {
+          "baseline": 0.0,
+          "skill": 0.0
+        },
+        "页数": {
+          "baseline": 1,
+          "skill": 8
+        },
+        "页级证据覆盖率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        }
+      }
     },
     {
       "case_id": "case_review_10p",
-      "paper_pages": 2,
-      "baseline_pages": 2,
+      "case_source": "selftest case_review_10p",
+      "template_slides_cleared": true,
+      "baseline_source_kind": "abstract",
+      "baseline_pages": 1,
       "skill_pages": 7,
-      "page_evidence_coverage": [
-        0.0,
-        1.0
-      ],
-      "number_traceable_rate": [
-        0.0,
-        1.0
-      ],
-      "notes_valid_rate": [
-        0.0,
-        1.0
-      ],
-      "overflow_rate": [
-        0.0,
-        0.0
-      ],
-      "avg_chars_per_page": [
-        138.0,
-        98.1
-      ],
-      "skill_status": "ok",
-      "source": "examples/_run/gain_case_review_10p/gain_report.json"
+      "baseline_pptx_sha256": "feee9461f89075bfe8279c02d9bdf946836b9884d9f1396a2b12073eb5493885",
+      "skill_pptx_sha256": "48ac4c77b3209309ad1aa6f1e0689b3169f22103a35408804fceb47e3c543694",
+      "summary_sha256": "1f8d54b656ddffa6b30da0b7e4f84fdb3cdc67606c6bc66e4c5002d95af7048a",
+      "metrics": {
+        "备注有效率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        },
+        "平均每页字数": {
+          "baseline": 238.0,
+          "skill": 98.1
+        },
+        "数字原文吻合率": {
+          "baseline": 1.0,
+          "skill": 1.0
+        },
+        "数字可回溯率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        },
+        "溢出率": {
+          "baseline": 0.0,
+          "skill": 0.0
+        },
+        "页数": {
+          "baseline": 1,
+          "skill": 7
+        },
+        "页级证据覆盖率": {
+          "baseline": 0.0,
+          "skill": 1.0
+        }
+      }
     }
   ],
   "aggregate": {
-    "page_evidence_coverage": {
+    "备注有效率": {
       "baseline_mean": 0.0,
       "skill_mean": 1.0,
       "delta": 1.0
     },
-    "number_traceable_rate": {
+    "平均每页字数": {
+      "baseline_mean": 209.667,
+      "skill_mean": 106.9,
+      "delta": -102.767
+    },
+    "数字原文吻合率": {
+      "baseline_mean": 1.0,
+      "skill_mean": 1.0,
+      "delta": 0.0
+    },
+    "数字可回溯率": {
       "baseline_mean": 0.0,
       "skill_mean": 1.0,
       "delta": 1.0
     },
-    "notes_valid_rate": {
-      "baseline_mean": 0.0,
-      "skill_mean": 1.0,
-      "delta": 1.0
-    },
-    "overflow_rate": {
+    "溢出率": {
       "baseline_mean": 0.0,
       "skill_mean": 0.0,
       "delta": 0.0
     },
-    "avg_chars_per_page": {
-      "baseline_mean": 121.333,
-      "skill_mean": 104.233,
-      "delta": -17.1
+    "页数": {
+      "baseline_mean": 1,
+      "skill_mean": 7.667,
+      "delta": 6.667
+    },
+    "页级证据覆盖率": {
+      "baseline_mean": 0.0,
+      "skill_mean": 1.0,
+      "delta": 1.0
     }
   },
   "source_commands": [
-    "python scripts/run_pipeline.py --case examples/case_experimental.json --work examples/_run/long",
-    "python scripts/baseline_compare.py --case examples/case_experimental.json --work examples/_run/long",
-    "python scripts/run_pipeline.py --case examples/_fixtures/base/cases/case_exp_8p.json --work examples/_run/gain_case_exp_8p",
-    "python scripts/baseline_compare.py --case examples/_fixtures/base/cases/case_exp_8p.json --work examples/_run/gain_case_exp_8p",
-    "python scripts/run_pipeline.py --case examples/_fixtures/base/cases/case_review_10p.json --work examples/_run/gain_case_review_10p",
-    "python scripts/baseline_compare.py --case examples/_fixtures/base/cases/case_review_10p.json --work examples/_run/gain_case_review_10p"
+    "python scripts/run_pipeline.py --case examples/case_experimental.json --work <work>",
+    "python scripts/baseline_compare.py --case examples/case_experimental.json --work <work>",
+    "python selftest/make_fixtures.py --out <fixtures>",
+    "python selftest/run_selftest.py --fixtures <fixtures> --out <selftest_out>",
+    "python scripts/baseline_compare.py --case <fixtures>/cases/case_exp_12p.json --work <selftest_out>/case_exp_12p/run1",
+    "python scripts/baseline_compare.py --case <fixtures>/cases/case_review_10p.json --work <selftest_out>/case_review_10p/run1"
   ],
-  "report_version": "v0.7.2",
-  "efficiency": {
-    "measurement": {
-      "method": "Windows 本机 Python time.perf_counter 墙钟计时；2026-12-16 实测；每个 case 先跑 run_pipeline.py 再跑 baseline_compare.py；夹具已由 examples/make_demo.py 生成",
-      "command_template": [
-        "python scripts/run_pipeline.py --case <case> --work <work>",
-        "python scripts/baseline_compare.py --case <case> --work <work>"
-      ],
-      "rounds_note": "轮次为命令级实测：每个 case 2 条命令（1 条主路径 + 1 条基线对照），2 条命令均 rc=0，无重试轮次；不包含人工审阅或外部模型调用"
-    },
-    "rounds": {
-      "pipeline_commands_per_case": 1,
-      "baseline_commands_per_case": 1,
-      "total_commands_per_case": 2,
-      "retry_rounds": 0,
-      "total_commands_all_cases": 6,
-      "selftest_deterministic_reruns_per_main_case": 3
-    },
-    "per_case": [
-      {
-        "case_id": "example_long10_8p",
-        "pipeline_seconds": 20.343,
-        "baseline_compare_seconds": 0.457,
-        "total_seconds": 20.799,
-        "pipeline_rc": 0,
-        "baseline_compare_rc": 0,
-        "status": "ok",
-        "pages": 8
-      },
-      {
-        "case_id": "case_exp_8p",
-        "pipeline_seconds": 7.371,
-        "baseline_compare_seconds": 0.393,
-        "total_seconds": 7.764,
-        "pipeline_rc": 0,
-        "baseline_compare_rc": 0,
-        "status": "ok",
-        "pages": 8
-      },
-      {
-        "case_id": "case_review_10p",
-        "pipeline_seconds": 7.369,
-        "baseline_compare_seconds": 0.373,
-        "total_seconds": 7.742,
-        "pipeline_rc": 0,
-        "baseline_compare_rc": 0,
-        "status": "ok",
-        "pages": 7
-      }
-    ],
-    "aggregate": {
-      "pipeline_mean_seconds": 11.694,
-      "baseline_compare_mean_seconds": 0.408,
-      "total_mean_seconds": 12.102
-    }
-  }
+  "raw_outputs": "每次 baseline_compare.py 生成 baseline.pptx、baseline_raw.json（基线/技能逐页原文、快照哈希、meta）与本目录同结构 gain_report.json"
 }

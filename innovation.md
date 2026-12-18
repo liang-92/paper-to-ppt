@@ -22,7 +22,7 @@
   分 `info`（归一化动作）与 `warn`（真实降级，影响页面 `status`）。
   建稿后立即生成 `deck_snapshot.json`（页级文本、几何、图片哈希、备注、母版哈希），可逐页 diff。
 - **证据位置**：`scripts/deck_build.py` 的 `build`/`snapshot_deck`/`master_hash`；`references/template-spec.md` 偏差码表。
-  实跑证据：`selftest/_run/selftest/edge/edge_no_body_placeholder` 产出 `BODY_PLACEHOLDER_MISSING`，8 页中第 2–8 页共 7 页 `status=degraded`（封面仍用模板副标题），`degraded_pages=7`、`deviation_pages=8`、`all_pages_degraded=false`、`status=partial`、`failure_codes=[PAGE_DEGRADED]`，不误带 `ALL_PAGES_DEGRADED`；
+  实跑证据：`selftest/_run/selftest/edge/edge_no_body_placeholder` 产出 `BODY_PLACEHOLDER_MISSING`，8 页中第 2–8 页共 7 页 `status=degraded`（封面仍用模板副标题），`degraded_pages=7`、`deviation_pages=8`、`all_pages_degraded=false`、顶层 `status=ok`、`failure_codes=[PAGE_DEGRADED]`（逐页降级只作记录，不阻断主状态），不误带 `ALL_PAGES_DEGRADED`；
   `edge_missing_font` 的 `pdf_report.json` 记录实际替换字体 `Calibri`，未崩版。
 - **边界**：模板用图形组合伪造文本框时不识别，会走 `BODY_PLACEHOLDER_MISSING` 降级路径。
 
@@ -34,7 +34,7 @@
   示意图（图注含"示意/流程/路线/架构"）强制归方法页，不当实验证据。
   备注写成"过渡/强调/补充证据"三段，与页面文字做 12-gram 重合检查，重合即降级并记 `notes_ok=false`。
 - **证据位置**：`scripts/page_plan.py` 的 `build_plan`/`pick_bullets`/`make_notes`；`references/outline-template.md`。
-  实跑证据：`gain_report.json` 中 `备注有效率 baseline=0.0 → skill=1.0`、`平均每页字数 121.3 → 104.2`；
+  实跑证据：`gain_report.json` 中 `备注有效率 baseline=0.0 → skill=1.0`、`平均每页字数 209.7 → 106.9`（n=3 均值；主用例 137.0 → 96.4），`baseline_raw.json` 保留基线/技能逐页原文与快照哈希；
   `page_plan.json` 中 `dropped_bullets` 记录被去重丢弃的句子数。
 - **边界**：要点是抽取式而非生成式，遇到论文只给结论不给中间句时，页面会显得"原料不足"；
   这是刻意选择——宁少写，不编造。

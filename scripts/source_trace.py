@@ -24,7 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
 from common import find_numbers, citation_numbers, norm_space, write_json
 
-FIG_REF = re.compile(r"(?:如|见|参见)?\s*图\s*(\d+)")
+ASSET_REF = re.compile(r"(?:如|见|参见)?\s*(图|表|Figure|Fig\.?|Table)\s*(\d+)", re.I)
+
+
+def _ref_kind(word):
+    w = (word or "").lower()
+    return "tab" if ("表" in w or w.startswith("tab")) else "fig"
 
 
 def _text(value):
@@ -52,8 +57,16 @@ def _first_anchor(index, page):
     return None, {}
 
 
+def _first_sentence(src):
+    text = _text(src)
+    if not text:
+        return ""
+    parts = re.split(r"(?<=[。！？；!?])", text)
+    return (parts[0] if parts else text).strip()
+
+
 def _locate(text, index, page, fallback=True):
-    """返回 (anchor_id, status, quote)。先逐字，再压缩前缀，最后退回页首锚点。"""
+    """返回 (anchor_id, status, quote)。逐字→压缩→摘要改写（quote 取原句），最后退回页首锚点首句。"""
     text = _text(text)
     if not text:
         return None, "empty", ""
@@ -63,16 +76,52 @@ def _locate(text, index, page, fallback=True):
             return aid, "verbatim", text
     if "…" in text:
         prefix = text.split("…", 1)[0].strip()
-        if len(prefix) >= 12:
+        if len(prefix) >= 8:
             for aid in _page_anchor_ids(page):
                 src = _anchor_text(index, aid)
                 if prefix in src:
-                    return aid, "compressed", text
+                    # 压缩式引用：evidence_map 保存压缩后文本，source_trace 的 quote
+                    # 必须回指论文原文句子（去掉省略号），优先 context/text 独立句。
+                    a_obj = _anchor(index, aid)
+                    quote = ""
+                    for field in ("context", "text"):
+                        raw = str(a_obj.get(field) or "")
+                        for sent in re.split(r"(?<=[。！？；!?])|\n", raw):
+                            sent = _text(sent)
+                            if sent and prefix in sent:
+                                quote = sent
+                                break
+                        if quote:
+                            break
+                    if not quote:
+                        quote = src
+                        for sent in re.split(r"(?<=[。！？；!?])|\n", src):
+                            sent = sent.strip()
+                            if sent and prefix in sent:
+                                quote = sent
+                                break
+                    return aid, "compressed", quote
+    body = text[3:].strip() if text.startswith("要点：") else text
+    head = body.split("…", 1)[0].strip()
+    if len(head) >= 6:
+        matches = []
+        for aid in _page_anchor_ids(page):
+            src = _anchor_text(index, aid)
+            for sent in re.split(r"(?<=[。！？；!?])", src):
+                sent = sent.strip()
+                if not sent or len(sent) > 220:
+                    continue
+                if head[:10] in sent or (len(sent) >= 10 and sent[:10] in body):
+                    matches.append((len(sent), aid, sent))
+        if matches:
+            matches.sort(key=lambda item: (item[0], item[1]))
+            _, aid, sent = matches[0]
+            return aid, "paraphrased", sent
     if not fallback:
         return None, "unmapped", ""
     aid, a = _first_anchor(index, page)
     if aid:
-        return aid, "derived_from_anchor", _text(a.get("text") or a.get("context") or "")[:120]
+        return aid, "derived_from_anchor", _first_sentence(a.get("text") or a.get("context") or "")
     return None, "unmapped", ""
 
 
@@ -118,6 +167,7 @@ def _page_numbers(text, index, page, citations):
 def build(index, plan, emap=None, table_report=None):
     citations = citation_numbers(index)
     figures = {f.get("number"): f for f in index.get("figures", []) if f.get("number") is not None}
+    tables = {t.get("number"): t for t in index.get("tables", []) if t.get("number") is not None}
     tab_checks = {c.get("page"): c for c in (table_report or {}).get("tab_page_checks", []) or []}
     pages = []
     all_numbers = []
@@ -125,14 +175,17 @@ def build(index, plan, emap=None, table_report=None):
     all_figs = []
     section_refs = []
     for sec in index.get("sections", []):
-        for m in FIG_REF.finditer(_text(sec.get("text", ""))):
+        for m in ASSET_REF.finditer(_text(sec.get("text", ""))):
+            kind = _ref_kind(m.group(1))
+            num = m.group(2)
             section_refs.append({
-                "number": m.group(1),
+                "number": num,
+                "kind": kind,
                 "source_section": sec.get("id"),
                 "source_section_title": sec.get("title"),
                 "source_page": sec.get("page"),
                 "ref_text": _text(sec.get("text", ""))[max(0, m.start() - 36):m.end() + 36],
-                "target_anchor": "fig:%s" % m.group(1),
+                "target_anchor": "%s:%s" % (kind, num),
                 "deck_pages": [],
                 "resolved": False,
             })
@@ -158,58 +211,80 @@ def build(index, plan, emap=None, table_report=None):
                 "quote": quote,
             })
             all_bullets.append((pid, status))
-        nums = _page_numbers(" ".join([title, claim] + [_text(b) for b in page.get("bullets", [])]), index, page, citations)
+        if page.get("role") == "cover":
+            nums = []
+        else:
+            nums = _page_numbers(" ".join([title, claim] + [_text(b) for b in page.get("bullets", [])]), index, page, citations)
         for n in nums:
             n["page"] = pid
         all_numbers.extend(nums)
-        fig = page.get("figure") or {}
-        fig_num = str(fig.get("number") or "")
-        fig_item = None
-        if fig:
-            fa = _anchor(index, fig.get("anchor_id"))
+        visuals = page.get("visuals") or ([page.get("figure")] if page.get("figure") else [])
+        fig_items = []
+        for vis in visuals:
+            if not vis:
+                continue
+            fa = _anchor(index, vis.get("anchor_id"))
             if not fa:
-                fa = _figure_anchor(index, fig.get("anchor_id"))
-            is_tab = fig.get("kind") == "tab" or str(fig.get("anchor_id") or "").startswith("tab:")
+                fa = _figure_anchor(index, vis.get("anchor_id"))
+            is_tab = vis.get("kind") == "tab" or str(vis.get("anchor_id") or "").startswith("tab:")
             tab_rendered = None
             if is_tab and table_report is not None:
                 tab_rendered = bool((tab_checks.get(pid) or {}).get("ok"))
             fig_item = {
                 "page": pid,
-                "anchor_id": fig.get("anchor_id"),
-                "number": fig_num,
-                "caption": fig.get("caption"),
-                "paper_page": fig.get("page") or fa.get("page"),
-                "asset": fig.get("asset") or fa.get("asset"),
-                "caption_verbatim": bool(fig.get("caption") and _text(fig.get("caption")) in _anchor_text(index, fig.get("anchor_id"))),
+                "anchor_id": vis.get("anchor_id"),
+                "kind": "tab" if is_tab else "fig",
+                "number": str(vis.get("number") or ""),
+                "caption": vis.get("caption"),
+                "paper_page": vis.get("page") or fa.get("page"),
+                "asset": vis.get("asset") or fa.get("asset"),
+                "caption_verbatim": bool(vis.get("caption") and _text(vis.get("caption")) in _anchor_text(index, vis.get("anchor_id"))),
                 "table_rendered": tab_rendered,
-                "bound": bool(fig.get("anchor_id") and fa and (tab_rendered is not False)),
+                "bound": bool(vis.get("anchor_id") and fa and (tab_rendered is not False)),
             }
+            fig_items.append(fig_item)
             all_figs.append(fig_item)
+        fig_item = fig_items[0] if fig_items else None
         refs = []
-        if fig_item and fig_item.get("caption"):
-            refs.append({
-                "page": pid,
-                "number": fig_num,
-                "text": fig_item["caption"],
-                "source": "caption",
-                "resolved": bool(fig_item["bound"] and fig_item["caption_verbatim"]),
-                "target_anchor": fig_item.get("anchor_id"),
-            })
+        for fi in fig_items:
+            if fi.get("caption"):
+                refs.append({
+                    "page": pid,
+                    "number": fi["number"],
+                    "kind": fi["kind"],
+                    "text": fi["caption"],
+                    "source": "caption",
+                    "resolved": bool(fi["bound"] and fi["caption_verbatim"]),
+                    "target_anchor": fi.get("anchor_id"),
+                })
         for txt in [claim] + [_text(b) for b in page.get("bullets", [])]:
-            for m in FIG_REF.finditer(txt):
-                num = m.group(1)
+            for m in ASSET_REF.finditer(txt):
+                kind = _ref_kind(m.group(1))
+                num = m.group(2)
+                exists = (num in tables) if kind == "tab" else (num in figures)
+                same_page_asset = any(fi["number"] == num and fi["kind"] == kind for fi in fig_items)
                 refs.append({
                     "page": pid,
                     "number": num,
+                    "kind": kind,
                     "text": txt[max(0, m.start() - 36):m.end() + 36],
                     "source": "page_text",
-                    "resolved": num in figures or (fig_item and num == fig_num),
-                    "target_anchor": ("fig:%s" % num) if num in figures else (fig_item or {}).get("anchor_id"),
+                    "resolved": exists or same_page_asset,
+                    "target_anchor": ("%s:%s" % (kind, num)) if exists else next((fi.get("anchor_id") for fi in fig_items if fi["number"] == num), None),
                 })
         for r in section_refs:
-            if r["source_section"] in page.get("anchor_ids", []) and r["number"] == fig_num:
+            if r["source_section"] not in page.get("anchor_ids", []):
+                continue
+            if any(fi["number"] == r["number"] and fi["kind"] == r.get("kind") for fi in fig_items):
                 r["deck_pages"].append(pid)
                 r["resolved"] = True
+        paper_pages = sorted({
+            int(v) for v in (
+                [_anchor(index, title_aid).get("page"), _anchor(index, claim_aid).get("page")]
+                + [b.get("paper_page") for b in bullets]
+                + [fi.get("paper_page") for fi in fig_items]
+            ) if isinstance(v, int)
+        })
         pages.append({
             "page": pid,
             "role": page.get("role"),
@@ -218,24 +293,62 @@ def build(index, plan, emap=None, table_report=None):
             "claim_source": {"anchor_id": claim_aid, "anchor_title": _anchor(index, claim_aid).get("title"), "paper_page": _anchor(index, claim_aid).get("page"), "status": claim_status, "quote": claim_quote},
             "bullets": bullets,
             "figure": fig_item,
+            "figures": fig_items,
             "figure_refs": refs,
             "numbers": nums,
+            "paper_pages": paper_pages,
+            "page_anchor_labels": ["论文第%d页" % p for p in paper_pages],
         })
     for r in section_refs:
         if not r["deck_pages"]:
             for p in pages:
                 f = p.get("figure") or {}
-                if str(f.get("number") or "") == r["number"]:
+                kind = "tab" if str(f.get("anchor_id") or "").startswith("tab:") else "fig"
+                if str(f.get("number") or "") == r["number"] and r.get("kind", kind) == kind:
                     r["deck_pages"].append(p["page"])
                     r["resolved"] = True
     total_numbers = len([n for n in all_numbers if not n.get("is_citation")])
     passed_numbers = len([n for n in all_numbers if not n.get("is_citation") and n["status"] == "verbatim"])
     citation_count = len([n for n in all_numbers if n.get("is_citation")])
-    mapped_bullets = len([1 for _, s in all_bullets if s in ("verbatim", "compressed")])
+    mapped_bullets = len([1 for _, s in all_bullets if s in ("verbatim", "compressed", "paraphrased")])
     context_bullets = len([1 for _, s in all_bullets if s == "audience_context"])
     figures_bound = len([f for f in all_figs if f["bound"] and f["caption_verbatim"]])
-    refs_total = len(section_refs) + sum(len(p["figure_refs"]) for p in pages)
-    refs_ok = len([r for r in section_refs if r["resolved"]]) + sum(1 for p in pages for r in p["figure_refs"] if r["resolved"])
+    all_refs = section_refs + [r for p in pages for r in p["figure_refs"]]
+    refs_total = len(all_refs)
+    refs_ok = len([r for r in all_refs if r["resolved"]])
+    fig_refs = [r for r in all_refs if r.get("kind") != "tab"]
+    tab_refs = [r for r in all_refs if r.get("kind") == "tab"]
+    fig_refs_ok = len([r for r in fig_refs if r["resolved"]])
+    tab_refs_ok = len([r for r in tab_refs if r["resolved"]])
+    number_counts = {}
+    for kind, items in (("fig", index.get("figures", [])), ("tab", index.get("tables", []))):
+        for item in items:
+            num = item.get("number")
+            if num is not None:
+                key = "%s:%s" % (kind, num)
+                number_counts[key] = number_counts.get(key, 0) + 1
+    asset_number_duplicates = sorted([k for k, v in number_counts.items() if v > 1])
+    caption_number_mismatches = []
+    for p in pages:
+        f = p.get("figure") or {}
+        cap = _text(f.get("caption"))
+        if not f or not cap:
+            continue
+        m = ASSET_REF.search(cap)
+        if m:
+            cap_kind = _ref_kind(m.group(1))
+            f_kind = "tab" if str(f.get("anchor_id") or "").startswith("tab:") else "fig"
+            if m.group(2) != str(f.get("number") or "") or cap_kind != f_kind:
+                caption_number_mismatches.append({
+                    "page": p["page"],
+                    "caption": cap[:80],
+                    "expected_number": f.get("number"),
+                    "expected_kind": f_kind,
+                    "found_number": m.group(2),
+                    "found_kind": cap_kind,
+                })
+    anchor_pages = [p for p in pages if p.get("role") != "cover"]
+    anchored_pages = [p for p in anchor_pages if p.get("paper_pages")]
     summary = {
         "pages": len(pages),
         "bullets_total": len(all_bullets),
@@ -250,10 +363,30 @@ def build(index, plan, emap=None, table_report=None):
         "figure_refs_total": refs_total,
         "figure_refs_resolved": refs_ok,
         "figure_ref_pass_rate": round(refs_ok / max(1, refs_total), 4) if refs_total else 1.0,
-        "unmapped_bullets": [{"page": p, "status": s} for p, s in all_bullets if s not in ("verbatim", "compressed", "audience_context")],
+        "asset_refs_total": refs_total,
+        "asset_refs_resolved": refs_ok,
+        "asset_ref_pass_rate": round(refs_ok / max(1, refs_total), 4) if refs_total else 1.0,
+        "figure_refs_only_total": len(fig_refs),
+        "figure_refs_only_resolved": fig_refs_ok,
+        "table_refs_total": len(tab_refs),
+        "table_refs_resolved": tab_refs_ok,
+        "asset_number_duplicates": asset_number_duplicates,
+        "caption_number_mismatches": caption_number_mismatches,
+        "asset_numbering_ok": not asset_number_duplicates and not caption_number_mismatches,
+        "content_pages_total": len(anchor_pages),
+        "content_pages_with_paper_anchor": len(anchored_pages),
+        "page_anchor_pass": len(anchored_pages) == len(anchor_pages),
+        "unmapped_bullets": [{"page": p, "status": s} for p, s in all_bullets if s not in ("verbatim", "compressed", "paraphrased", "audience_context")],
         "missing_numbers": [n for n in all_numbers if n["status"] != "verbatim" and not n["is_citation"]],
     }
-    summary["pass"] = bool(mapped_bullets + context_bullets == len(all_bullets) and passed_numbers == total_numbers and figures_bound == len(all_figs) and (refs_total == 0 or refs_ok == refs_total))
+    summary["pass"] = bool(
+        mapped_bullets + context_bullets == len(all_bullets)
+        and passed_numbers == total_numbers
+        and figures_bound == len(all_figs)
+        and (refs_total == 0 or refs_ok == refs_total)
+        and summary["asset_numbering_ok"]
+        and summary["page_anchor_pass"]
+    )
     md_lines = [
         "# 页面来源与逐字保真",
         "",

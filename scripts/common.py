@@ -17,6 +17,19 @@ from pathlib import Path
 
 # ---------------------------------------------------------------- 路径与哈希
 
+# 失败出口的显式哨兵：契约要求 pptx_path / pdf_path 为字符串且非 null，
+# 用固定串表示“本条流水线未生成该产物”，不得写成 null。
+NOT_GENERATED = "not_generated"
+
+
+def is_generated(path):
+    """路径是否指向真实产物；None / 空串 / not_generated 哨兵都视为未生成。"""
+    if not path:
+        return False
+    if str(path) == NOT_GENERATED:
+        return False
+    return Path(str(path)).exists()
+
 
 def sha256_file(path):
     h = hashlib.sha256()
@@ -100,11 +113,11 @@ def split_sentences(text):
 _UNITS = (
     "wt\\.%|at\\.%|%|‰|°C|℃|mm|cm|km|nm|μm|um|Å|kg|mg|μg|ug|mL|ml|L|μL|mol|mmol|μmol|"
     "MPa|kPa|GPa|Pa|Hz|kHz|MHz|eV|kV|mV|mA|kWh|kW|W|kJ|kcal|J|ms|min|rpm|kDa|Da|bp|kb|"
-    "M|mM|μM|倍|个|例|名|人|次|小时|分钟|秒|天|年|月|周|页|条"
+    "M|mM|μM|个百分点|倍|个|例|名|人|次|小时|分钟|秒|天|年|月|周|页|条"
 )
 
 _NUMBER_RE = re.compile(
-    r"(?<![\w.])"
+    r"(?<![A-Za-z0-9_.])"
     r"(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     r"(?:\s*[×x]\s*10\s*(?:\^|\*\*)?\s*[-−]?\d+)?"
     r"\s*(?P<unit>" + _UNITS + r")?"
@@ -264,16 +277,34 @@ DEFAULT_CONTRACT = {
         "pptx_path",
         "pdf_path",
         "page_count",
+        "planned_page_count",
+        "pdf_page_count",
+        "page_count_source",
         "pages",
         "artifacts",
         "failures",
         "uncertainties",
         "limits",
     ],
-    "status_enum": ["ok", "partial", "insufficient_evidence", "failed"],
+    "status_enum": ["ok", "partial", "failed"],
     "page_status_enum": ["ok", "degraded", "failed"],
     "page_required_keys": ["index", "role", "claim", "anchors", "fit", "notes_ok", "status"],
+    "page_count_source_enum": ["pptx", "pdf", "none"],
 }
+
+
+def pptx_page_count(path):
+    """返回最终 PPTX 的实际页数；文件缺失或非法时返回 None。"""
+    if not path:
+        return None
+    p = Path(path)
+    if not p.exists() or p.stat().st_size <= 0:
+        return None
+    try:
+        from pptx import Presentation
+        return len(Presentation(str(p)).slides)
+    except Exception:
+        return None
 
 
 def time_suggested_pages(deck):

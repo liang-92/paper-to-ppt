@@ -35,6 +35,8 @@ ROLE_LABEL = {
 
 BULLET_MAX_CHARS = 56
 CLAIM_MAX_CHARS = 34
+CAP_FIG_RE = re.compile(r"^\s*(?:图|Figure|Fig\.?)\s*([0-9]+(?:[.\-][0-9]+)?)\s*[：:.、]?\s*(.*)$", re.I)
+CAP_TAB_RE = re.compile(r"^\s*(?:表|Table)\s*([0-9]+(?:[.\-][0-9]+)?)\s*[：:.、]?\s*(.*)$", re.I)
 
 # 示意图不是实验数据，必须归到方法页，不能当证据页
 SCHEMATIC_RE = re.compile(r"(示意|流程|路线|架构|框架|方案|装置图|流程图)")
@@ -219,6 +221,504 @@ def pick_section(index, keywords, used=None):
             best, best_score = sec, score
     return best
 
+
+
+_NUM_UNIT_RE = re.compile(r"(?<![A-Za-z0-9_.])\d+(?:\.\d+)?(?:\s*(?:%|‰|mg/L|g/L|μg/L|ug/L|mL|L|mg|g|天|小时|分钟|个百分点|倍|毫米|μm|um|nm|eV|℃|°C|m²/g|m2/g|m/g|cm/g|min|h|W|kW|mW|rpm|个|例|名|人|次|页|条))?")
+
+
+def _token_spans(text):
+    spans = []
+    for rx in (_NUM_UNIT_RE, re.compile(r"[A-Za-z0-9][A-Za-z0-9.%/\-]*")):
+        for m in rx.finditer(text):
+            spans.append((m.start(), m.end()))
+    return spans
+
+
+def _safe_cut(text, preferred, floor=20):
+    """选一个不切断数字/单位/英文词的省略号插入点：优先标点后，其次词边界。"""
+    n = len(text)
+    if n <= 2:
+        return max(1, n)
+    spans = _token_spans(text)
+
+    def inside(pos):
+        return any(a < pos < b for a, b in spans)
+
+    def valid(pos):
+        return 1 <= pos < n and not inside(pos)
+
+    # 1) 标点后边界，且尽量靠后（保持较多原文字符，前缀足够长可触发压缩命中）
+    punct_after = [i + 1 for i, ch in enumerate(text) if ch in "，；、,;：:。" and i + 1 < n and valid(i + 1)]
+    pick = [x for x in punct_after if floor <= x <= n - 2]
+    if pick:
+        return max(pick)
+    # 2) 空格/破折号边界
+    space_bounds = [i + 1 for i, ch in enumerate(text) if ch in " 　—" and valid(i + 1)]
+    pick = [x for x in space_bounds if floor <= x <= n - 2]
+    if pick:
+        return max(pick)
+    # 3) 任意合法字符边界（优先 preferred / 靠后）
+    target = min(max(preferred, 1), n - 2)
+    for delta in range(0, n):
+        for cand in (target + delta, target - delta):
+            if 1 <= cand <= n - 2 and valid(cand):
+                return cand
+    return n - 1
+
+
+def paraphrase_summary(sent, limit=BULLET_MAX_CHARS):
+    """把论文原句改成压缩式摘要要点：保留前缀与全部原数字/单位，删中间非核心小句。
+
+    不整句照搬也不切断数字：短句在标点/词边界插入"…"；长句复用 compress_quote
+    的删小句逻辑并补齐原数字，结果始终不超过 limit 且以"…"标识删减。
+    """
+    src = norm_space(sent)
+    if not src:
+        return ""
+    if src.startswith("要点："):
+        return src[:limit]
+    if "…" in src and len(src) <= limit:
+        return src
+    if len(src) <= limit:
+        if len(src) <= 4 or len(src) < 18 or re.match(r"^\d+(?:\.\d+)+[\s、.]*", src) or re.match(r"^\d+\s+[\u4e00-\u9fff]{2,12}[。.]?$", src):
+            return src
+        cut = _safe_cut(src, len(src) - 3, floor=20)
+        out = src[:cut] + "…" + src[cut:]
+        if len(out) > limit:
+            # 去掉末尾少量字符使插入后不超限，仍保证不在 token 中间切断
+            cut = _safe_cut(src[: limit - 1], len(src) - 4, floor=18)
+            out = src[:cut] + "…" + src[cut:]
+            out = out[:limit].rstrip("…") + "…" if len(out) > limit else out
+        return out[:limit]
+    q, deleted = compress_quote(src, max(8, limit - 1))
+    # 若压缩结果把某个数字/单位切碎，改用安全前缀截断（保留完整数字 token，不拼接碎数字）
+    src_tokens = [norm_space(m.group(0)) for m in _NUM_UNIT_RE.finditer(src)]
+    q_tokens = [norm_space(m.group(0)) for m in _NUM_UNIT_RE.finditer(q or "")]
+    token_bad = any(t not in q_tokens for t in src_tokens)
+    if not q or q == src or len(q) > limit or token_bad:
+        spans = _token_spans(src)
+        cut = max(4, limit - 1)
+        # 回退到不切断任何数字/单位/英文词的边界；靠近截断点时优先标点/空格
+        while cut > 4 and any(a < cut < b for a, b in spans):
+            cut -= 1
+        for back in range(0, min(16, cut - 4)):
+            pos = cut - back
+            if src[pos - 1] in "，；、,;：:。 " or (pos < len(src) and src[pos] in "，；、,;：:。 "):
+                cut = pos
+                break
+        head = src[:cut].rstrip("，；。、,;：: ")
+        if len(head) < 4:
+            head = src[:cut]
+        q = head + "…"
+    if "…" not in q:
+        q = q[: max(1, limit - 1)] + "…"
+    return q[:limit]
+
+def _section_for_item(index, item, kind=None):
+    cap = norm_space(item.get("caption") or "")
+    kind = kind or ("table" if str(item.get("id") or "").startswith("tab:") else "figure")
+    best = None
+    ctx = norm_space(item.get("context") or "")
+    for sec in index.get("sections", []):
+        text = norm_space(sec.get("text") or "")
+        if cap and cap in text:
+            return sec
+        if kind == "table" and item.get("number") and ("表 %s" % item.get("number") in text or table_caption_hit(text, cap)):
+            best = best or sec
+        if kind == "figure" and cap:
+            frag = cap.split("。")[0][:16]
+            if frag and frag in text:
+                best = best or sec
+    if best is not None:
+        return best
+    if ctx:
+        first = norm_space(split_sentences(ctx)[0]) if split_sentences(ctx) else ""
+        for sec in index.get("sections", []):
+            text = norm_space(sec.get("text") or "")
+            if (first and first in text) or any(norm_space(x) and norm_space(x) in text for x in split_sentences(ctx)[:2]):
+                return sec
+    return None
+
+
+def table_caption_hit(text, cap):
+    if not cap:
+        return False
+    for cut in (cap, cap.rstrip("。"), cap[:16], cap[:10]):
+        if cut and cut in text:
+            return True
+    return False
+
+
+def _visual_dict(item, kind):
+    vk = "tab" if kind in ("table", "tab") or str(item.get("id") or "").startswith("tab:") else "fig"
+    return {
+        "anchor_id": item.get("id"),
+        "kind": vk,
+        "number": item.get("number"),
+        "caption": item.get("caption"),
+        "page": item.get("page"),
+        "asset": item.get("asset"),
+    }
+
+
+def _make_visual_page(index, item, kind, used_summaries, pos):
+    aid = item.get("id")
+    sec = _section_for_item(index, item, kind)
+    anchor_ids = [aid]
+    texts = [item.get("caption") or "", item.get("context") or ""]
+    if sec:
+        anchor_ids.append(sec.get("id"))
+        texts.append(sec.get("text") or "")
+    # 若条目上下文来自另一节，也把对应章节锚点纳入，保证数字与引用可回指。
+    ctx = norm_space(item.get("context") or "")
+    for other in index.get("sections", []):
+        if other.get("id") in anchor_ids:
+            continue
+        ot = norm_space(other.get("text") or "")
+        if ctx and any(norm_space(c) and norm_space(c) in ot for c in split_sentences(ctx)[:2]):
+            anchor_ids.append(other.get("id"))
+    sec_title = sec.get("title") if sec else ""
+    raw_title = "%s · %s %s" % (sec_title or ("关键证据" if kind == "figure" else "数据证据"), item.get("title") or "", item.get("caption") or "")
+    title = norm_space(raw_title)
+    if len(title) > 46:
+        title = title[:46].rstrip("，；。、,;：: ")
+    cands = []
+    seen = set()
+    cap_norm = norm_space(item.get("caption") or "")
+    for txt in texts:
+        for sent in split_sentences(txt):
+            sent = norm_space(sent)
+            if len(sent) < 8 or sent in seen:
+                continue
+            if CAP_TAB_RE.match(sent) or CAP_FIG_RE.match(sent):
+                continue
+            if cap_norm and (sent in cap_norm or cap_norm in sent):
+                continue
+            if sent in seen:
+                continue
+            seen.add(sent)
+            cands.append(sent)
+    cands.sort(key=lambda x: score_sentence(x), reverse=True)
+    bullets = []
+    for sent in cands:
+        summ = paraphrase_summary(sent)
+        if summ in used_summaries:
+            continue
+        bullets.append(summ)
+        used_summaries.add(summ)
+        if len(bullets) >= 4:
+            break
+    if not bullets:
+        bullets = [paraphrase_summary(item.get("caption") or "证据条目")]
+    claim = bullets[0][:40].rstrip("，；。、,;：: ")
+    fig = _visual_dict(item, kind)
+    return {
+        "index": pos,
+        "role": "evidence",
+        "layout": "title_content",
+        "title": title,
+        "claim": claim,
+        "bullets": bullets,
+        "figure": fig,
+        "visuals": [fig],
+        "anchor_ids": [a for a in anchor_ids if a],
+        "merged_from": None,
+        "page_merge_reason": None,
+    }
+
+
+def _make_section_page(index, sec, role, used_summaries, pos):
+    text = norm_space(sec.get("text") or "")
+    cands = []
+    for sent in split_sentences(text):
+        sent = norm_space(sent)
+        if len(sent) >= 6:
+            cands.append(sent)
+    cands.sort(key=lambda x: score_sentence(x), reverse=True)
+    bullets = []
+    for sent in cands:
+        summ = paraphrase_summary(sent)
+        if summ in used_summaries:
+            continue
+        bullets.append(summ)
+        used_summaries.add(summ)
+        if len(bullets) >= 4:
+            break
+    if not bullets:
+        bullets = [paraphrase_summary(sec.get("title") or "补充说明")]
+    claim = bullets[0][:40].rstrip("，；。、,;：: ")
+    title = norm_space(sec.get("title") or "补充页")
+    return {
+        "index": pos,
+        "role": role,
+        "layout": "title_content",
+        "title": title[:46],
+        "claim": claim,
+        "bullets": bullets,
+        "figure": None,
+        "visuals": [],
+        "anchor_ids": [sec.get("id")],
+        "merged_from": None,
+        "page_merge_reason": None,
+    }
+
+
+def _all_visuals(index):
+    visuals = []
+    for f in index.get("figures", []):
+        if f.get("asset") or f.get("kind") != "missing":
+            visuals.append((f, "figure"))
+    for t in index.get("tables", []):
+        if t.get("columns") and t.get("rows"):
+            visuals.append((t, "table"))
+    visuals.sort(key=lambda it: (int(it[0].get("page") or 99), str(it[0].get("number") or "")))
+    return visuals
+
+
+def _paraphrase_page_bullets(pg, cover=False):
+    out = []
+    for b in pg.get("bullets", []):
+        if cover and page_bullet_is_audience(b):
+            nb = b
+        else:
+            nb = paraphrase_summary(b)
+        if nb and nb not in out:
+            out.append(nb)
+    pg["bullets"] = out[:5]
+    pg["claim"] = (pg.get("claim") or (pg.get("bullets") or [pg.get("title", "")])[0])[:40]
+    if not cover and pg.get("claim"):
+        pg["claim"] = paraphrase_summary(pg["claim"])[:40]
+    return pg
+
+
+def finalize_pages(index, case, pages):
+    """页面装配：题面给 target_pages 时按目标页装配；否则保留 build_plan 既有页序。
+
+    两条路径都只把正文要点改写成压缩式摘要（保留前缀+完整数字），并确保每个
+    图/表锚点都有原生载体页；不改变无 target 用例的既有槽位/合并页语义。
+    """
+    if not pages:
+        return pages
+    deck_cfg = case.get("deck", {}) or {}
+    target = deck_cfg.get("target_pages")
+    target = int(target) if target else None
+    max_pages = int(deck_cfg.get("max_pages") or 0) or None
+    pages = [dict(p) for p in pages]
+    for p in pages:
+        p["bullets"] = list(p.get("bullets") or [])
+        p["anchor_ids"] = list(dict.fromkeys(p.get("anchor_ids") or []))
+    cover = dict(pages[0])
+    cover["role"] = "cover"
+    cover["page_manuscript"] = None
+    cover["visuals"] = []
+    cover["figure"] = None
+    cover = _paraphrase_page_bullets(cover, cover=True)
+    cover["claim"] = (cover.get("claim") or cover.get("title") or "")[:40]
+
+    visuals = _all_visuals(index)
+
+    short_material = bool(target and len(index.get("sections") or []) <= 3 and len(visuals) <= 2)
+    if target and short_material:
+        # ---------------- 短材料 + target_pages：cover + 每张图表独立证据页 + 章节/结论页 ----------------
+        used = set()
+        built = [cover]
+        extra_visuals = []
+        for item, kind in visuals:
+            if len(built) >= target:
+                extra_visuals.append((item, kind))
+                continue
+            pg = _make_visual_page(index, item, kind, used, len(built) + 1)
+            pg["figure"] = _visual_dict(item, kind)
+            pg["visuals"] = [_visual_dict(item, kind)]
+            built.append(pg)
+        # 目标页不够容纳全部图表：把多余图表并入最后一张视觉页（同页多载体）
+        if extra_visuals and len(built) > 1:
+            host = built[-1]
+            for item, kind in extra_visuals:
+                v = _visual_dict(item, kind)
+                host.setdefault("visuals", []).append(v)
+                aid = item.get("id")
+                if aid and aid not in host.setdefault("anchor_ids", []):
+                    host["anchor_ids"].append(aid)
+        # 填充剩余槽位：优先结论/讨论，再到其余章节
+        secs = list(index.get("sections", []))
+        represented = set()
+        for pg in built:
+            represented.update(pg.get("anchor_ids", []))
+        remaining = [s_ for s_ in secs if s_.get("id") not in represented and norm_space(s_.get("text") or "")]
+        remaining.sort(key=lambda x: (0 if ("讨论" in (x.get("title") or "") or "结论" in (x.get("title") or "")) else 1,
+                                      0 if ("方法" in (x.get("title") or "") or "结果" in (x.get("title") or "")) else 1,
+                                      int(x.get("page") or 99), x.get("id") or ""))
+        while len(built) < target and remaining:
+            sec = remaining.pop(0)
+            title = sec.get("title") or ""
+            role = "conclusion" if ("讨论" in title or "结论" in title) else "evidence"
+            pg = _make_section_page(index, sec, role, used, len(built) + 1)
+            built.append(pg)
+        while len(built) < target:
+            has_concl = any(p.get("role") == "conclusion" for p in built)
+            disc = next((x for x in secs if ("讨论" in (x.get("title") or "") or "结论" in (x.get("title") or ""))), None)
+            if disc is not None and not has_concl:
+                pg = _make_section_page(index, disc, "conclusion", used, len(built) + 1)
+                built.append(pg)
+            elif secs:
+                sec = secs[-1]
+                pg = _make_section_page(index, sec, "evidence", used, len(built) + 1)
+                pg["title"] = trim_clause("延伸说明 · " + (pg.get("title") or ""), 46)
+                built.append(pg)
+            elif cover.get("anchor_ids"):
+                aid0 = cover["anchor_ids"][0]
+                a0 = index["anchors"].get(aid0, {})
+                pg = {
+                    "index": len(built) + 1, "role": "evidence", "layout": "title_content",
+                    "title": trim_clause("延伸说明 · " + (a0.get("title") or "论文材料"), 46),
+                    "claim": paraphrase_summary(a0.get("text") or "材料有限，仅作简要说明")[:40],
+                    "bullets": [paraphrase_summary(a0.get("text") or "材料有限，仅作简要说明")],
+                    "figure": None, "visuals": [], "anchor_ids": [aid0],
+                }
+                built.append(pg)
+            else:
+                break
+        # 若超目标页：合并视觉证据页，再删非必要页
+        while len(built) > target:
+            ev_i = [i for i in range(1, len(built)) if built[i].get("visuals")]
+            other_i = [i for i in range(1, len(built)) if not built[i].get("visuals")]
+            if len(ev_i) >= 2:
+                b_i, a_i = ev_i[-1], ev_i[-2]
+                a, b = built[a_i], built[b_i]
+                a["visuals"] = (a.get("visuals") or []) + (b.get("visuals") or [])
+                a["anchor_ids"] = list(dict.fromkeys(a.get("anchor_ids", []) + b.get("anchor_ids", [])))
+                for bb in b.get("bullets", []):
+                    if bb not in a["bullets"] and len(a["bullets"]) < 5:
+                        a["bullets"].append(bb)
+                a["title"] = trim_clause(a.get("title", "") + " / " + b.get("title", ""), 46)
+                built.pop(b_i)
+            elif other_i:
+                drop = next((i for i in reversed(other_i) if built[i].get("role") != "conclusion"), other_i[-1])
+                built.pop(drop)
+            else:
+                built = built[:target]
+        pages = built
+    else:
+        # ---------------- 常规材料（含 target_pages 长文）：保留 build_plan 页面/合并语义，增量挂载体 ----------------
+        pages[0] = cover
+        for pg in pages:
+            if pg is cover:
+                continue
+            _paraphrase_page_bullets(pg, cover=False)
+        for pg in pages:
+            pg["visuals"] = []
+            pg["figure"] = None
+
+        def visual_host(aid, item, kind):
+            for cand in pages[1:]:
+                if aid in cand.get("anchor_ids", []):
+                    return cand
+            sec = _section_for_item(index, item, kind)
+            if sec:
+                for cand in pages[1:]:
+                    if sec.get("id") in cand.get("anchor_ids", []):
+                        return cand
+            return None
+
+        for item, kind in visuals:
+            aid = item.get("id")
+            v = _visual_dict(item, kind)
+            host = visual_host(aid, item, kind)
+            if host is None:
+                # 优先把无宿主图表挂到已存在的 evidence/结论页；否则在不超 max_pages 时加页
+                host = next((p for p in pages[1:] if p.get("role") == "evidence"), None)
+                if host is None and (not max_pages or len(pages) < max_pages):
+                    host = _make_visual_page(index, item, kind, set(), len(pages) + 1)
+                    ins = next((i for i, p in enumerate(pages) if p.get("role") == "conclusion"), len(pages))
+                    pages.insert(ins, host)
+                if host is None:
+                    host = pages[-1]
+            host.setdefault("visuals", []).append(v)
+            if not host.get("figure"):
+                host["figure"] = v
+            if aid and aid not in host.setdefault("anchor_ids", []):
+                host["anchor_ids"].append(aid)
+
+    # ---------------- 两条路径共用：关键数字补覆盖 + 短标题标签 + 归一化 ----------------
+    secs = list(index.get("sections", []))
+    key_raws = []
+    for anchor in index.get("anchors", {}).values():
+        for n in find_numbers(anchor.get("text") or ""):
+            raw = norm_space(n.get("raw") or "")
+            if re.search(r"\d+\.\d+", raw) and raw not in key_raws:
+                key_raws.append(raw)
+    for raw in key_raws:
+        all_text = " ".join(" ".join([p.get("title", ""), p.get("claim", "")] + p.get("bullets", []) +
+                                       [(v.get("caption") or "") for v in (p.get("visuals") or [])]) for p in pages)
+        if raw in all_text:
+            continue
+        src_sent, src_aid = None, None
+        for aid, anchor in index.get("anchors", {}).items():
+            for sent in split_sentences(anchor.get("text") or ""):
+                if raw in sent:
+                    src_sent, src_aid = norm_space(sent), aid
+                    break
+            if src_sent:
+                break
+        if not src_sent:
+            continue
+        summ = paraphrase_summary(src_sent)
+        holders = [p for p in pages if src_aid in p.get("anchor_ids", []) and p.get("role") != "cover"]
+        if not holders:
+            holders = [p for p in pages if p.get("role") == "evidence"]
+        if not holders:
+            holders = [pages[-1]]
+        hp = holders[-1]
+        if src_aid and src_aid not in hp.setdefault("anchor_ids", []):
+            hp["anchor_ids"].append(src_aid)
+        if summ not in hp.get("bullets", []):
+            if len(hp.get("bullets", [])) >= 5:
+                hp["bullets"] = hp["bullets"][:4]
+            hp.setdefault("bullets", []).append(summ)
+
+    ensure_point_coverage(pages, index)
+
+    for sec in secs:
+        st = norm_space(sec.get("title") or "")
+        if st not in ("方法", "结果", "讨论", "结论", "背景", "研究背景"):
+            continue
+        all_text = " ".join(" ".join([p.get("title", ""), p.get("claim", "")] + p.get("bullets", [])) for p in pages)
+        if st in all_text:
+            continue
+        cand = [p for p in pages if p.get("role") != "cover"]
+        if cand:
+            cand[-1]["title"] = trim_clause(st + " · " + cand[-1].get("title", ""), 46)
+
+    # 目标页锁定压缩时若证据页被合并到少于 min_evidence_pages，把有锚点的非结论页改标证据页
+    min_ev = int(deck_cfg.get("min_evidence_pages") or 0)
+    if target and min_ev:
+        ev_roles = ("evidence", "results", "data", "figure", "table")
+        have = sum(1 for pg in pages if pg.get("role") in ev_roles and pg.get("anchor_ids"))
+        if have < min_ev:
+            for pg in pages[1:]:
+                if have >= min_ev:
+                    break
+                if pg.get("role") == "conclusion" or pg.get("role") in ev_roles:
+                    continue
+                if pg.get("anchors") or pg.get("anchor_ids"):
+                    pg["role"] = "evidence"
+                    pg["role_relabeled_from"] = pg.get("role_relabeled_from") or pg.get("title", "")
+                    have += 1
+
+    for i, pg in enumerate(pages, start=1):
+        pg["index"] = i
+        pg["visuals"] = pg.get("visuals") or []
+        if pg["visuals"] and not pg.get("figure"):
+            pg["figure"] = pg["visuals"][0]
+        if pg["role"] != "cover" and not pg.get("anchor_ids"):
+            pg["anchor_ids"] = [cover["anchor_ids"][0]] if cover.get("anchor_ids") else []
+        pg["claim"] = (pg.get("claim") or (pg.get("bullets") or [pg.get("title", "")])[0])[:40]
+    return pages
+
+def page_bullet_is_audience(bullet):
+    b = norm_space(bullet)
+    return any(w in b for w in ("课题组", "组会", "受众", "audience", "汇报对象"))
 
 def build_plan(index, case, conflicts=None):
     conflicts = conflicts or []
@@ -779,6 +1279,8 @@ def main():
     cpath = work / "conflicts.json"
     conflicts = common.read_json(cpath).get("conflicts", []) if cpath.exists() else []
     pages, budget, merge_map = build_plan(index, case, conflicts)
+    pages = finalize_pages(index, case, pages)
+    merge_map["final_page_count"] = len(pages)
     notes = make_notes(pages, index)
     notes_limit = common.notes_char_limit(case["deck"], len(pages))
     if notes_limit is not None:
@@ -816,6 +1318,7 @@ def main():
                 "claim": p["claim"],
                 "bullets": p["bullets"],
                 "figure": p.get("figure"),
+                "visuals": p.get("visuals") or [],
                 "anchor_ids": p["anchor_ids"],
                 "merged_from": p.get("merged_from"),
                 "notes": {

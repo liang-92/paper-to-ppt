@@ -58,7 +58,7 @@ def measure_snapshot(snapshot, measurer=None):
     return results
 
 
-SKIP_TEXT_SHAPES = {"T_footer", "T_caption"}
+SKIP_TEXT_SHAPES = {"T_footer", "T_caption", "T_role_tag"}
 
 
 def content_shapes(page):
@@ -82,7 +82,11 @@ def content_checks(plan, index, snapshot):
         bullets = spec.get("bullets", [])
         anchor_ids = spec.get("anchor_ids", [])
         anchor_texts = [anchors[a]["text"] for a in anchor_ids if a in anchors]
-        _, unmatched = common.number_consistency(text, anchor_texts, allowed)
+        if spec.get("role") == "cover":
+            # 封面标题/受众上下文不是数据主张，标题中的“摘要1/第1节”等编号不作为数字溯源项
+            _, unmatched = [], []
+        else:
+            _, unmatched = common.number_consistency(text, anchor_texts, allowed)
         notes = page.get("notes", "")
         notes_dup = overlap_pairs(notes, " ".join(spec.get("title", "") + " " + " ".join(bullets)), 12) > 0 if notes else False
         has_picture = any("PICTURE" in str(sh.get("type", "")) for sh in page["shapes"])

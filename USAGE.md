@@ -18,7 +18,7 @@
 python scripts/run_pipeline.py --case case.json --work work [--skip-pdf]
 ```
 依次调用全部阶段；解析阶段致命失败时直接写 `failed` 的 `result.json` 并跑契约守卫。
-返回码：0 = `result.json` 合法且 `status ∈ {ok, partial, insufficient_evidence}`；2 = 致命失败或契约不通过。`insufficient_evidence` 表示材料量不足（章节/字数/证据页任一不达标），流水线仍出稿并导出 PDF，但不冒充 `ok`；平台契约若只有三态，`make_result.py` 回退写 `partial`，同时保留 `coverage_status=insufficient_evidence`。
+返回码：0 = `result.json` 合法且 `status ∈ {ok, partial}`（正常出稿为 `ok`）；2 = 致命失败或契约不通过。材料量有限（章节/字数/证据页任一不达标）只写 `material.coverage_status=limited`、`material.material_notes` 与 `MATERIAL_LIMITED` 到 failures/limits，流水线仍出稿、导出 PDF 并保持 `status=ok`，不因辅助检查阻断交付。
 `--skip-pdf` 用于无 Office 的机器（`skills` 沙箱），此时 `pdf_path=null`。
 
 ### paper_index.py
@@ -61,7 +61,7 @@ python scripts/fit_check.py --work work [--pdf work/pdf_report.json] [--strict]
 ```
 python scripts/table_check.py --work work --pptx work/deck.pptx
 ```
-产出 `table_check.json`。逐页统计真实表格的 `rows/cols/nonempty_rows` 与行高累计；从 `work/page_plan.json` 读取带 `figure.kind=="tab"` 或 `tab:` 锚点的页面，要求每页至少 1 个表且满足 `rows>=2`、`cols>=2`、`nonempty_rows>=2`，不满足记入 `missing_table_pages`，`make_result.py` 据此记 `TABLE_MISSING` 并使 `status=partial`。退出码：0 = 无溢出且无缺表；4 = 表格行高越过安全底边（`TABLE_OVERFLOW`）；5 = 带 `tab:` 锚点的页面没有合格真实表格。
+产出 `table_check.json`。逐页统计真实表格的 `rows/cols/nonempty_rows` 与行高累计；从 `work/page_plan.json` 读取带 `figure.kind=="tab"` 或 `tab:` 锚点的页面，要求每页至少 1 个表且满足 `rows>=2`、`cols>=2`、`nonempty_rows>=2`，不满足记入 `missing_table_pages`，`make_result.py` 据此记 `TABLE_MISSING` 到 failures/limits，但有效稿与 PDF 已写出时主状态保持 `ok`。退出码：0 = 无溢出且无缺表；4 = 表格行高越过安全底边（`TABLE_OVERFLOW`）；5 = 带 `tab:` 锚点的页面没有合格真实表格。
 
 ### make_result.py / contract_guard.py
 
@@ -77,7 +77,7 @@ python scripts/contract_guard.py --case case.json --result work/result.json [--i
 python scripts/baseline_compare.py --case case.json --work work
 python scripts/compliance_check.py --root . [--exclude selftest/_run]
 ```
-前者产出 `baseline.pptx` + `work/gain_report.json`（两组原始输出并存）；根目录 `gain_report.json` 是三例 `work/gain_report.json` 的汇总，另含 `efficiency` 实测耗时与命令级轮次；后者返回 0/1。
+前者产出 `baseline.pptx`、`baseline_raw.json`（基线/技能逐页原始文本与快照哈希）和 `work/gain_report.json`；基线先 `clear_template_slides` 清空模板自带页，优先摘要章节、否则最长章节，根目录 `gain_report.json` 为同输入基线 vs 技能对照；后者返回 0/1。
 
 ## 3. case.json 字段
 
@@ -95,8 +95,8 @@ python scripts/compliance_check.py --root . [--exclude selftest/_run]
 ## 4. result.json 校验口径
 
 1. `required_fields` 全部存在；`status`、`pages[].status` 在枚举内。
-2. `page_count == len(pages)`，`index` 从 1 连续。
-3. `pptx_path` 存在（`status=failed` 可为 null）；`pdf_path` 为空时 `limits` 必须含 `NO_RENDERER` 或 `PIPELINE_ABORTED`。
+2. 顶层 `page_count` = 最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`page_count_source ∈ {"pptx","pdf","none"}`；`planned_page_count` 单列计划页数，允许与最终页数不同；`pdf_page_count` 为最终 PDF 实际页数，未导出 PDF 写 `0`；与 `page_count` 不一致时必须记录 `PAGE_COUNT_MISMATCH`；`index` 从 1 连续。
+3. `pptx_path` / `pdf_path` 必须为真实文件路径或 `not_generated` 哨兵（`status=failed` 且无产物时用哨兵，不得写 null）；`pdf_path` 为 `not_generated` 时 `limits` 必须含 `NO_RENDERER` 或 `PIPELINE_ABORTED`，失败出口另需 `no_deck_generated:<CODE>`。
 4. `artifacts` 里每个路径都存在；`pages[].anchors` 必须都在 `paper_index.anchors` 里。
 5. `result_schema`（JSON Schema 子集：type/required/properties/items/enum/minimum）校验通过。
 
@@ -107,6 +107,6 @@ python scripts/compliance_check.py --root . [--exclude selftest/_run]
 | `PDF_ENCRYPTED` | PDF 有密码 | 传 `paper_password`，否则按失败交付 |
 | 图件为 `missing` | 图注上方区域空白或图在下一页 | 该图不进证据页，用表与章节补；`failures` 有记录 |
 | 页面 `ok` 且带 `PICTURE_NO_PLACEHOLDER` | 模板无图片占位符 | 属 info 级归一化，不置 degraded；已在 `deviations.json` 记录 |
-| `TABLE_MISSING` / `table_check.py` 退出码 5 | 计划含 `tab:` 锚点，但该页没有真实表格（索引没有可还原的文本网格，或表格被删） | 看 `paper_index.json` 的 `tables[].kind`（`text_grid` 才可建表）与 `table_check.json.missing_table_pages`；不伪造表格，`status=partial` |
+| `TABLE_MISSING` / `table_check.py` 退出码 5 | 计划含 `tab:` 锚点，但该页没有真实表格（索引没有可还原的文本网格，或表格被删） | 看 `paper_index.json` 的 `tables[].kind`（`text_grid` 才可建表）与 `table_check.json.missing_table_pages`；不伪造表格，记录 `TABLE_MISSING`，有效稿不降级 |
 | `number_bad_pages` 非空 | 页面数字未出现在锚点原文 | 检查是否手写了论文里没有的数字；禁止补数 |
 | `NO_RENDERER` | 机器无 PowerPoint/LibreOffice | 仍需交付 pptx；PDF 由有 Office 的机器补导出 |

@@ -39,19 +39,57 @@ def call(script, args):
     return proc.returncode, parsed
 
 
+def existing_artifacts(work):
+    """只返回真实存在的中间产物；失败出口不得留下悬空引用。"""
+    artifacts = {}
+    for key, name in (
+        ("paper_index", "paper_index.json"),
+        ("page_plan", "page_plan.json"),
+        ("evidence_map", "evidence_map.json"),
+        ("notes", "notes.md"),
+        ("deck_snapshot", "deck_snapshot.json"),
+        ("fit_report", "fit_report.json"),
+        ("deviations", "deviations.json"),
+        ("table_check", "table_check.json"),
+        ("build_report", "build_report.json"),
+        ("pdf_report", "pdf_report.json"),
+    ):
+        path = work / name
+        if path.exists() and path.stat().st_size > 0:
+            artifacts[key] = str(path)
+    preview = work / "preview.png"
+    if preview.exists() and preview.stat().st_size > 0:
+        artifacts["preview"] = str(preview)
+    return artifacts
+
+
 def abort_result(case, work, index, reason):
+    """解析期终止的失败出口。
+
+    契约 required_fields 里 pptx_path / pdf_path / pdf_page_count 必须非 null：
+    用 not_generated 哨兵与 0 表示“未生成”，同时保证 artifacts 只引用真实文件。
+    """
+    artifacts = existing_artifacts(work)
+    limits = ["PIPELINE_ABORTED", "no_deck_generated:%s" % reason]
+    if not artifacts:
+        limits.append("NO_ARTIFACTS_GENERATED")
+    else:
+        limits.append("ARTIFACTS_PARTIAL:%s" % ",".join(sorted(artifacts)))
     result = {
         "case_id": case["case_id"],
         "task": case.get("task", "paper_to_ppt"),
         "status": "failed",
-        "pptx_path": None,
-        "pdf_path": None,
+        "pptx_path": common.NOT_GENERATED,
+        "pdf_path": common.NOT_GENERATED,
         "page_count": 0,
+        "planned_page_count": 0,
+        "pdf_page_count": 0,
+        "page_count_source": "none",
         "pages": [],
-        "artifacts": {"paper_index": str(work / "paper_index.json")},
+        "artifacts": artifacts,
         "failures": [{"code": reason, "detail": "解析阶段终止，未生成演示稿"}],
         "uncertainties": ["未能进入建稿阶段，页面级信息不可用"],
-        "limits": ["PIPELINE_ABORTED"],
+        "limits": limits,
         "versions": [],
     }
     write_json(work / "result.json", result)
@@ -92,12 +130,12 @@ def run_import(case, case_path, work, args):
         "pages": result["page_count"],
         "layout_changes": result.get("import", {}).get("layout_changes"),
         "content_pass": result.get("import", {}).get("content_signature_pass"),
-        "pdf": bool(result.get("pdf_path")),
+        "pdf": common.is_generated(result.get("pdf_path")),
         "guard": bool(guard.get("ok")),
         "errors": guard.get("errors", []),
     }
     print(json.dumps(summary, ensure_ascii=False))
-    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial", "insufficient_evidence")) else 2
+    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial")) else 2
 
 
 def main():
@@ -128,8 +166,9 @@ def main():
     rc, plan = call("page_plan.py", case_args + ["--index", str(work / "paper_index.json")])
     if rc != 0:
         result = abort_result(case, work, idx, "PLAN_FAILED")
-        print(json.dumps({"status": "failed", "pages": 0, "reason": "PLAN_FAILED"}, ensure_ascii=False))
-        return 2
+        rc2, guard = call("contract_guard.py", ["--case", str(case_path), "--result", str(work / "result.json")])
+        print(json.dumps({"status": "failed", "pages": 0, "reason": "PLAN_FAILED", "guard": guard.get("ok", False)}, ensure_ascii=False))
+        return 0 if guard.get("ok") else 2
 
     call("deck_build.py", case_args + ["--out", str(work / "deck.pptx")])
 
@@ -156,13 +195,17 @@ def main():
     summary = {
         "status": result["status"],
         "pages": result["page_count"],
-        "coverage": result.get("evidence", {}).get("coverage"),
-        "pdf": bool(result["pdf_path"]),
+        "planned_pages": result.get("planned_page_count"),
+        "pdf_pages": result.get("pdf_page_count"),
+        "page_count_source": result.get("page_count_source"),
+        "slot_fill_rate": result.get("evidence", {}).get("slot_fill_rate"),
+        "coverage_status": result.get("coverage_status"),
+        "pdf": common.is_generated(result.get("pdf_path")),
         "guard": bool(guard.get("ok")),
         "errors": guard.get("errors", []),
     }
     print(json.dumps(summary, ensure_ascii=False))
-    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial", "insufficient_evidence")) else 2
+    return 0 if (guard.get("ok") and result["status"] in ("ok", "partial")) else 2
 
 
 if __name__ == "__main__":

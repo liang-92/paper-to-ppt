@@ -306,6 +306,15 @@ EN_ROLE = {
     "limitation": "Limitation",
     "backup": "Backup",
 }
+ROLE_CN = {
+    "cover": "题目页",
+    "problem": "问题与动机",
+    "method": "方法与设计",
+    "evidence": "关键证据",
+    "conclusion": "结论与贡献",
+    "limitation": "局限与展望",
+    "backup": "补充材料",
+}
 
 
 def plan_text(plan):
@@ -378,17 +387,28 @@ def english_only(plan, index):
         en_bullets = [en_skeleton(b) for b in page.get("bullets", [])]
         page["claim"] = en_bullets[0] if en_bullets else "See paper page %s" % (anchor.get("page") or "?")
         page["bullets"] = en_bullets or ["Point: see notes."]
-        figure = page.get("figure")
-        if figure:
+        fig_objs = []
+        if page.get("figure"):
+            fig_objs.append(page["figure"])
+        for v in page.get("visuals") or []:
+            if v:
+                fig_objs.append(v)
+        for figure in fig_objs:
             kind = "Fig." if figure.get("kind") == "fig" else "Table"
             figure["caption"] = "%s %s (paper p.%s)" % (kind, figure.get("number"), figure.get("page"))
-        if figure and figure.get("kind") == "tab":
-            tab = next((t for t in index.get("tables", []) if t.get("id") == figure.get("anchor_id")), None)
-            if tab and tab.get("columns") and tab.get("rows"):
-                orig = {"columns": list(tab["columns"]), "rows": [list(r) for r in tab["rows"]]}
-                page["source_text"]["table"] = table_text(orig)
-                tab["columns"] = [en_cell(c) for c in orig["columns"]]
-                tab["rows"] = [[en_cell(c) for c in r] for r in orig["rows"]]
+        done_tabs = set()
+        for figure in fig_objs:
+            if figure.get("kind") == "tab":
+                aid = figure.get("anchor_id")
+                if aid in done_tabs:
+                    continue
+                done_tabs.add(aid)
+                tab = next((t for t in index.get("tables", []) if t.get("id") == aid), None)
+                if tab and tab.get("columns") and tab.get("rows"):
+                    orig = {"columns": list(tab["columns"]), "rows": [list(r) for r in tab["rows"]]}
+                    page["source_text"]["table"] = table_text(orig)
+                    tab["columns"] = [en_cell(c) for c in orig["columns"]]
+                    tab["rows"] = [[en_cell(c) for c in r] for r in orig["rows"]]
     return plan
 
 
@@ -443,15 +463,29 @@ def build(case, work, out_path):
             fill_lines(box, [page["title"]], theme["major"], title_size, bold=True)
             page_dev.append("TITLE_PLACEHOLDER_MISSING")
 
-        figure = page.get("figure") or {}
-        asset = work / figure["asset"] if figure.get("asset") else None
-        has_pic = bool(asset and asset.exists())
-        table = table_from_index(index, figure.get("anchor_id")) if figure.get("kind") == "tab" else None
-        has_table = bool(table)
-        if figure and not has_pic and figure.get("kind") != "tab":
+        visuals = page.get("visuals") or ([page.get("figure")] if page.get("figure") else [])
+        pic_items, table_items = [], []
+        for vis in visuals:
+            if not vis:
+                continue
+            if vis.get("kind") == "tab" or str(vis.get("anchor_id") or "").startswith("tab:"):
+                tbl = table_from_index(index, vis.get("anchor_id"))
+                if tbl:
+                    table_items.append((vis, tbl))
+                else:
+                    page_dev.append("TABLE_DATA_MISSING")
+            else:
+                a_path = work / vis.get("asset") if vis.get("asset") else None
+                if a_path and a_path.exists():
+                    pic_items.append((vis, a_path))
+                else:
+                    page_dev.append("FIGURE_ASSET_MISSING")
+        has_pic = bool(pic_items)
+        has_table = bool(table_items)
+        if not visuals and page.get("figure"):
             page_dev.append("FIGURE_ASSET_MISSING")
-        if figure.get("kind") == "tab" and not has_table:
-            page_dev.append("TABLE_DATA_MISSING")
+        table = table_items[0][1] if table_items else None
+        figure = table_items[0][0] if (not pic_items and table_items) else ((pic_items[0][0] if pic_items else (visuals[0] if visuals else {})))
         page_table = None
 
         if page["role"] == "cover":
@@ -470,11 +504,18 @@ def build(case, work, out_path):
             has_visual = has_pic or has_table
             bottom_reserve = 96.0 if has_visual else 58.0
             body_h = slide_h - top - bottom_reserve
+            pic_area = table_area = None
             if has_visual:
                 text_w = (slide_w - 2 * margin) * 0.45 - 12
                 pic_left = margin + text_w + 24
                 pic_w = slide_w - margin - pic_left
-                pic_area = (pic_left, top, pic_w, body_h)
+                if has_pic and has_table:
+                    pic_area = (pic_left, top, pic_w, body_h * 0.48)
+                    table_area = (pic_left, top + body_h * 0.48 + 8, pic_w, max(58.0, body_h * 0.52 - 8))
+                elif has_pic:
+                    pic_area = (pic_left, top, pic_w, body_h)
+                else:
+                    table_area = (pic_left, top, pic_w, body_h)
             else:
                 text_w = slide_w - 2 * margin
 
@@ -496,33 +537,36 @@ def build(case, work, out_path):
                 if clamped:
                     page_dev.append("BULLET_CLAMPED")
 
-            if has_pic:
-                left, pic_top, pw, ph = fit_picture(*pic_area, str(asset))
+            for pvis, passet in pic_items:
+                left, pic_top, pw, ph = fit_picture(*pic_area, str(passet))
                 pic_ph = placeholder_by_type(slide, [PP_PLACEHOLDER.PICTURE])
                 if pic_ph is not None and "BODY_PLACEHOLDER_MISSING" not in page_dev:
                     place(pic_ph, left, pic_top, pw, ph)
-                    pic_ph.insert_picture(str(asset))
+                    pic_ph.insert_picture(str(passet))
                     page_dev.append("PICTURE_PLACEHOLDER_FILLED")
                 else:
-                    slide.shapes.add_picture(str(asset), pt(left), pt(pic_top), pt(pw), pt(ph))
+                    slide.shapes.add_picture(str(passet), pt(left), pt(pic_top), pt(pw), pt(ph))
                     page_dev.append("PICTURE_NO_PLACEHOLDER")
 
             if has_table:
-                v_left, v_top, v_w, v_h = pic_area
-                nrows, ncols = add_data_table(slide, table, v_left, v_top + 8, v_w, max(60.0, v_h - 16), theme)
+                v_left, v_top, v_w, v_h = table_area
+                nrows, ncols = add_data_table(slide, table, v_left, v_top + 4, v_w, max(54.0, v_h - 8), theme)
                 page_table = {"rows": nrows, "cols": ncols, "source": "text_grid"}
                 page_dev.append("TABLE_INSERTED")
 
-            if (has_pic or has_table) and figure.get("caption"):
-                cap = slide.shapes.add_textbox(pt(margin), pt(slide_h - 82), pt(slide_w - 2 * margin), pt(24))
-                cap.name = "T_caption"
-                cap.text_frame.word_wrap = True
-                caption_text = norm_space(figure["caption"])[:150]
-                if figure.get("page"):
-                    caption_text += (" (paper p.%s)" % figure["page"]) if english_fallback else ("（源：第 %s 页）" % figure["page"])
-                cap.text_frame.text = caption_text
-                style_runs(cap, theme["minor"], 10)
-                page_dev.append("CAPTION_TEXTBOX")
+            if visuals and (has_pic or has_table):
+                caps = [norm_space(v.get("caption") or "") for v in visuals if norm_space(v.get("caption") or "")]
+                if caps:
+                    cap = slide.shapes.add_textbox(pt(margin), pt(slide_h - 82), pt(slide_w - 2 * margin), pt(24))
+                    cap.name = "T_caption"
+                    cap.text_frame.word_wrap = True
+                    caption_text = "；".join(caps)[:150]
+                    pages_seen = [str(v.get("page")) for v in visuals if v.get("page")]
+                    if pages_seen:
+                        caption_text += (" (paper p.%s)" % ",".join(pages_seen)) if english_fallback else ("（源：第 %s 页）" % ",".join(pages_seen))
+                    cap.text_frame.text = caption_text
+                    style_runs(cap, theme["minor"], 10)
+                    page_dev.append("CAPTION_TEXTBOX")
 
         footer = slide.shapes.add_textbox(pt(margin), pt(slide_h - 30), pt(slide_w - 2 * margin), pt(16))
         footer.name = "T_footer"
@@ -531,6 +575,15 @@ def build(case, work, out_path):
         footer.text_frame.text = "%s · %d / %d" % (footer_title, page["index"], len(plan["pages"]))
         style_runs(footer, theme["minor"], 9)
         page_dev.append("FOOTER_TEXTBOX")
+
+        role_label = EN_ROLE.get(page["role"], "Slide") if english_fallback else ROLE_CN.get(page["role"], page["role"])
+        role_tag = slide.shapes.add_textbox(pt(slide_w - margin - 104), pt(slide_h - 30), pt(104), pt(16))
+        role_tag.name = "T_role_tag"
+        role_tag.text_frame.word_wrap = False
+        role_tag.text_frame.text = role_label
+        for p in role_tag.text_frame.paragraphs:
+            p.alignment = PP_ALIGN.RIGHT
+        style_runs(role_tag, theme["minor"], 9)
 
         notes = page.get("notes", {})
         if english_fallback and page.get("source_text"):
@@ -557,6 +610,7 @@ def build(case, work, out_path):
             {
                 "index": page["index"],
                 "role": page["role"],
+                "role_tag": role_label,
                 "layout": layout.name,
                 "body_size": size_used,
                 "bullets": len(page["bullets"]),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import subprocess
 import sys
@@ -28,7 +29,25 @@ def main():
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    ten = ROOT / "selftest" / "_fixtures" / "cases" / "case_time_10p.json"
+    base_case_path = ROOT / "selftest" / "_fixtures" / "cases" / "case_long_8p.json"
+    if not base_case_path.exists():
+        subprocess.run([sys.executable, str(ROOT / "selftest" / "make_fixtures.py"), "--out", str(ROOT / "selftest" / "_fixtures")], check=True)
+    base_case = common.read_json(base_case_path)
+    ten_case = copy.deepcopy(base_case)
+    ten_case["case_id"] = "case_time_10p"
+    ten_case["deck"].pop("target_pages", None)
+    ten_case["deck"]["max_pages"] = 12
+    ten_case["deck"]["time_minutes"] = 10
+    ten = out / "case_time_10p.json"
+    write_json(ten, ten_case)
+    conflict_case = copy.deepcopy(base_case)
+    conflict_case["case_id"] = "case_time_conflict_8p"
+    conflict_case["deck"]["max_pages"] = 12
+    conflict_case["deck"]["target_pages"] = 8
+    conflict_case["deck"]["time_minutes"] = 10
+    conflict = out / "case_time_conflict_8p.json"
+    write_json(conflict, conflict_case)
+
     rc10, r10 = run(ten, out / "ten")
     plan10 = common.read_json(out / "ten" / "page_plan.json")
     limit = (plan10.get("deck", {}).get("time") or {}).get("notes_char_limit")
@@ -36,8 +55,6 @@ def main():
         sum(len(page.get("notes", {}).get(k, "")) for k in ("transition", "emphasis", "backup"))
         for page in plan10.get("pages", [])
     )
-
-    conflict = ROOT / "selftest" / "_fixtures" / "cases" / "case_time_conflict_8p.json"
     rc8, r8 = run(conflict, out / "conflict")
     checks = {
         "ten_minutes_rc": rc10 == 0,

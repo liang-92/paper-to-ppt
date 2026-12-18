@@ -385,7 +385,18 @@ def main():
         print('{"ok": false, "reason": "PDF_LIB_MISSING"}')
         return 2
 
-    doc = pymupdf.open(str(paper_path))
+    if not paper_path.exists():
+        index["failures"].append({"code": "INDEX_FAILED", "detail": "论文文件不存在：%s" % paper_path})
+        write_json(work / "paper_index.json", index)
+        print('{"ok": false, "reason": "INDEX_FAILED"}')
+        return 2
+    try:
+        doc = pymupdf.open(str(paper_path))
+    except Exception as exc:
+        index["failures"].append({"code": "INDEX_FAILED", "detail": "PDF 打开失败：%s" % exc})
+        write_json(work / "paper_index.json", index)
+        print('{"ok": false, "reason": "INDEX_FAILED"}')
+        return 2
     index["paper"]["pages"] = doc.page_count
     if doc.needs_pass:
         index["paper"]["encrypted"] = True
@@ -405,6 +416,15 @@ def main():
         per_page[page.number + 1] = lines
         all_lines.extend(lines)
 
+    text_chars = sum(len(l.get("text", "").strip()) for l in all_lines)
+    index["paper"]["text_chars"] = text_chars
+    if not all_lines or text_chars < 20:
+        index["failures"].append(
+            {"code": "NO_TEXT_LAYER", "detail": "PDF 无可用文字层（总字符数 %d），拒绝生成泛化封面" % text_chars}
+        )
+        write_json(work / "paper_index.json", index)
+        print('{"ok": false, "reason": "NO_TEXT_LAYER", "text_chars": %d}' % text_chars)
+        return 2
     base = body_size(all_lines)
     index["paper"]["body_size"] = base
     index["paper"]["layout"] = detect_layout(
@@ -460,25 +480,67 @@ def main():
             if prev:
                 region_top = max(top_limit, max(l["bbox"][3] for l in prev) + 4)
             rect = (page.rect.x0 + 30, region_top, page.rect.x1 - 30, line["bbox"][1] - 3)
-            asset = crop_asset(page, rect, assets, "%s_p%d.png" % (aid.replace(":", "_"), pno), args.dpi)
+            r = pymupdf.Rect(rect)
             drawings = page.get_drawings()
             drawing_hits = 0
-            r = pymupdf.Rect(rect)
             for d in drawings:
                 if d.get("rect") is not None and not pymupdf.Rect(d["rect"]).is_empty:
                     if pymupdf.Rect(d["rect"]).intersects(r):
                         drawing_hits += 1
-            image_hits = 0
+            # 优先提取 PDF 内嵌原图 bytes + 真实 bbox，避免固定裁剪框改变宽高比。
+            best = None
             for img in page.get_images(full=True):
-                for ir in page.get_image_rects(img[0]):
-                    if pymupdf.Rect(ir).intersects(r):
-                        image_hits += 1
-            if asset is None:
-                kind, extract, note = "missing", "none", "裁剪区域近乎空白，判为图缺失"
-                index["failures"].append({"code": "FIG_EXTRACT_FAILED", "detail": "%s 第%d页" % (aid, pno)})
+                xref = img[0]
+                try:
+                    data = doc.extract_image(xref)
+                except Exception:
+                    continue
+                if not data or not data.get("image"):
+                    continue
+                for ir in page.get_image_rects(xref):
+                    rr = pymupdf.Rect(ir)
+                    inter = rr & r
+                    if inter.is_empty or inter.width < 8 or inter.height < 8:
+                        continue
+                    area = inter.width * inter.height
+                    if best is None or area > best["area"]:
+                        best = {"area": area, "data": data, "rect": rr, "xref": xref, "w": img[2], "h": img[3]}
+            image_hits = 1 if best else 0
+            figure_bbox = None
+            source_w = source_h = None
+            asset = None
+            if best:
+                ext = (best["data"].get("ext") or "png").lower()
+                asset = assets / ("%s_p%d.%s" % (aid.replace(":", "_"), pno, ext))
+                asset.write_bytes(best["data"]["image"])
+                figure_bbox = [round(best["rect"].x0, 1), round(best["rect"].y0, 1), round(best["rect"].x1, 1), round(best["rect"].y1, 1)]
+                source_w = best["data"].get("width") or best["w"]
+                source_h = best["data"].get("height") or best["h"]
+                kind, extract, note = "raster", "embedded_image", "从 PDF 提取嵌入原图 bytes 与真实 bbox，按原图宽高比 contain 缩放"
             else:
-                kind = "raster" if image_hits and not drawing_hits else ("vector" if drawing_hits else "mixed")
-                extract, note = "page_clip", "按图注上方区域裁剪渲染，未重绘"
+                # 矢量图或无法提取内嵌图时，按图注上方 drawing 实际 bbox 紧裁剪，保持 bbox 自身宽高比。
+                cand_rects = [pymupdf.Rect(d["rect"]) for d in drawings if d.get("rect") is not None and not pymupdf.Rect(d["rect"]).is_empty and pymupdf.Rect(d["rect"]).intersects(r)]
+                if cand_rects:
+                    u = cand_rects[0]
+                    for cr in cand_rects[1:]:
+                        u |= cr
+                    if u.height >= 24 and u.width >= 24:
+                        r = pymupdf.Rect(u.x0 - 2, u.y0 - 2, u.x1 + 2, u.y1 + 2) & page.rect
+                asset = crop_asset(page, r, assets, "%s_p%d.png" % (aid.replace(":", "_"), pno), args.dpi)
+                figure_bbox = [round(r.x0, 1), round(r.y0, 1), round(r.x1, 1), round(r.y1, 1)]
+                if asset is not None:
+                    try:
+                        pix = pymupdf.Pixmap(str(asset))
+                        source_w, source_h = pix.width, pix.height
+                    except Exception:
+                        source_w, source_h = None, None
+                if asset is None:
+                    kind, extract, note = "missing", "none", "图注上方区域为空且无可用内嵌图，判为图缺失"
+                    index["failures"].append({"code": "FIG_EXTRACT_FAILED", "detail": "%s 第%d页" % (aid, pno)})
+                else:
+                    kind = "vector" if drawing_hits else "mixed"
+                    extract, note = "figure_bbox_clip", "按图注上方 drawing 实际 bbox 裁剪渲染，未重绘、未改变 bbox 宽高比"
+            aspect = round(float(source_w) / float(source_h), 4) if source_w and source_h else None
             index["figures"].append(
                 {
                     "id": aid,
@@ -486,6 +548,10 @@ def main():
                     "caption": item["caption"],
                     "page": pno,
                     "bbox": [round(v, 1) for v in line["bbox"]],
+                    "figure_bbox": figure_bbox,
+                    "source_width": source_w,
+                    "source_height": source_h,
+                    "aspect": aspect,
                     "asset": common.rel_posix(asset, work) if asset else None,
                     "asset_sha256": sha256_file(asset) if asset else None,
                     "kind": kind,
@@ -518,6 +584,9 @@ def main():
             grid_text = ""
             if grid:
                 grid_text = " ".join(grid["columns"] + [" ".join(r) for r in grid["rows"]])
+            if not grid and not str(region_text or "").strip():
+                # 只有题注句式“表 2 汇总了…”而无表格区域/数据，属误识别题注，不作为表锚点
+                continue
             index["tables"].append(
                 {
                     "id": aid,

@@ -55,17 +55,34 @@
  "global": {"coverage": 1.0, "content_pages": 7, "unbound_pages": [], "missing_anchors": []}}
 ```
 
-`coverage` 口径：非题目页中，至少有一条证据且 `missing` 为空的页占比。
+`evidence_map.json` 的 `coverage` 口径：非题目页中，至少有一条证据且 `missing` 为空的页占比。`result.json` 顶层不再复用含糊的 numeric `coverage` 别名：`coverage_status`（`limited/sufficient`）只表示材料充分性，`slot_fill_rate` 是页面锚点槽位填满率，`content_coverage` 是要点命中率，三者由 `coverage_semantics` 统一说明且不互相替代。
 
 ## result.json
 
 必填（与 `output_contract.required_fields` 一致）：
-`case_id, status, pptx_path, pdf_path, page_count, pages, artifacts, failures, uncertainties, limits`。
-另含 `task, versions, evidence, render`。
-`pages[]` 必填键：`index, role, claim, anchors, fit, notes_ok, status`，另有 `coverage, deviations`。
+`case_id, status, pptx_path, pdf_path, page_count, planned_page_count, pdf_page_count, page_count_source, pages, artifacts, failures, uncertainties, limits`。
+另含 `task, versions, evidence, narrative, notes_audit, template_audit, page_anchor_summary, figure_ref_audit, coverage_semantics, render`。
+页数语义（对齐官方契约）：顶层 `page_count` = 最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`page_count_source ∈ {"pptx","pdf","none"}`；`planned_page_count` 单列计划页数，允许与 `page_count` 不同（记 `PAGE_COUNT_PLAN_VARIANCE`）；`pdf_page_count` 只记最终 PDF 实际页数（未导出为 `0`，见失败出口表），与 `page_count` 不一致时必须在 failures/limits 记录 `PAGE_COUNT_MISMATCH`。
+`pages[]` 必填键：`index, role, claim, anchors, fit, notes_ok, status`，另有 `coverage, deviations, anchor_pages, page_anchor_labels, anchor_quotes`。
 
-`status` 判定：解析致命失败或无 pptx → `failed`；无 PDF 或存在 failures → `partial`；否则 `ok`。
-`pdf_path=null` 时 `limits` 必须含 `NO_RENDERER` 或 `PIPELINE_ABORTED`，契约守卫会检查这一条。
+证据增强字段：`narrative` 校验主线角色链、页脚角色标签与主张唯一性；`notes_audit` 统计备注与当页正文 12-gram 重合（应为 0）；`template_audit` 按 code 汇总占位符偏差；`page_anchor_summary` 与逐页 `anchor_pages` 给出论文页码锚点；`figure_ref_audit` 核对图/表编号唯一、图注编号一致、正文图/表引用可解析；这些非通过项写入 limits/failures；图/表引用未解析、来源不完整、页数不足目标等阻断项使顶层状态为 `partial`。
+
+`status` 判定：解析致命失败、加密无密码、无文字层（`NO_TEXT_LAYER`）、缺文件（`INDEX_FAILED`）→ `failed` 且不生成假稿；有效稿存在但存在阻断项（`TABLE_MISSING`/`FIGURE_MISSING`/`SOURCE_TRACE_INCOMPLETE`/`PAGE_COUNT_TARGET_MISMATCH`/目标下 `EVIDENCE_PAGES_LT_MIN`）→ `partial`；无阻断 → `ok`。材料有限、PDF 页数偏差、无渲染器等只记录不改主状态。
+
+失败出口的必填字段（平台把 null 视为缺失，因此失败时也不能留 null）：
+
+| 字段 | 失败出口取值 | 说明 |
+| --- | --- | --- |
+| `status` | `"failed"` | 解析期终止、硬输入错误 |
+| `pptx_path` / `pdf_path` | `"not_generated"` | 显式哨兵字符串，表示未生成该产物；不得写 null，也不得生成空 deck 指向它 |
+| `pdf_page_count` | `0` | 未导出 PDF 时的整数占位 |
+| `page_count` / `planned_page_count` | `0` | 无成稿、无计划 |
+| `page_count_source` | `"none"` | 与无产物一致 |
+| `pages` | `[]` | 无页级信息 |
+| `artifacts` | 只含真实存在的文件（可为 `{}`） | 不存在的键置 null 或删除，并在 `limits` 用 `ARTIFACTS_PARTIAL:*` / `NO_ARTIFACTS_GENERATED` 说明 |
+| `limits` | 必含 `PIPELINE_ABORTED` 与 `no_deck_generated:<CODE>` | CODE 与 `failures[].code` 一致；失败边界还必须声明 `PIPELINE_ABORTED` |
+
+`pdf_path` 为 `not_generated` 时 `limits` 必须含 `NO_RENDERER` 或 `PIPELINE_ABORTED`，契约守卫会检查这一条。`not_generated` 只用于顶层两个产物路径，`artifacts.*` 不允许使用该哨兵。
 
 ## 数字一致性
 

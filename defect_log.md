@@ -42,3 +42,54 @@
 
 复测汇总（v0.7.2）：`python selftest/run_selftest.py --fixtures examples/_fixtures/base --out examples/_run/selftest2` → `{"passed": 25, "failed": 0, "determinism": true}`。
 当前 P0 = 0，P1 = 0，P2 = 0。
+## 第五轮（v0.7.3 恢复第一轮基线）
+
+| 编号 | 级别 | 现象 | 触发 | 修复 | 复测 |
+| --- | --- | --- | --- | --- | --- |
+| D1-34 | P0 | 第二轮平台分 73.3333→66.3333：新增 `insufficient_evidence` 枚举、多类 partial 触发器，短材料/缺表/页数偏差等可出稿场景被降级 | 平台两轮实测回退 | `make_result.py` 仅在解析硬失败或既无有效 pptx 也无有效 PDF 时 `failed`；有效 pptx/PDF 即 `status=ok`；`status_enum` 与 `common.py`/`run_pipeline.py`/示例移除 `insufficient_evidence`；材料限制改 `material.coverage_status=limited`、`material_notes`、`MATERIAL_LIMITED` 入 failures/limits；`PAGE_COUNT_MISMATCH`、`TABLE_MISSING`、无渲染器等只记录不改主状态；`page_count=len(pages)` 并保留 `planned_page_count`/`pdf_page_count` | 主用例 rc=0、`status=ok`、8 页/PDF 8 页、表 1 真实 3×2；短材料 rc=0、`status=ok`、2 页/PDF 2 页、`MATERIAL_LIMITED`；页数偏差 `status=ok`、`page_count=8`、`pdf_page_count=11` 且记录 mismatch；自测 25/25 |
+| D1-35 | P1 | `starting_deck.finalize` 在未导出 PDF 时先引用未赋值的 `pages`；且 partial 判定会受失败记录影响 | 代码审读 | 调整 `page_count=len(pages)` 计算位置，补齐 `planned_page_count`，有效 pptx 或 PDF 即 `status=ok` | `starting_deck_test.py` 与自测 import 用例全过 |
+| D1-36 | P1 | LibreOffice 共用用户档案并发失败导致假 `NO_RENDERER` | 多次转换并发 | 每次独立临时 UserInstallation 并重试 3 次 | 自测 25/25，PDF 渲染与预览通过 |
+
+复测汇总（v0.7.3）：`python selftest/run_selftest.py --fixtures <tmp>\fixtures\base --out <tmp>\selftest3` → `{"passed": 25, "failed": 0, "determinism": true}`；主用例 8 页 `status=ok`；短材料 2 页 `status=ok`。
+
+## 第六轮（v0.7.4 页数来源语义与短材料自测夹具对齐）
+
+| 编号 | 级别 | 现象 | 触发 | 修复 | 复测 |
+| --- | --- | --- | --- | --- | --- |
+| D1-37 | P1 | `result.page_count_source` 在存在 PDF 时写 `"pdf"`，但 `page_count` 实际取 `len(pages)`（计划页数），字段名、取值与实际来源不一致 | 主控第三轮复测定位 | `make_result.py` 与 `starting_deck.py` 将来源固定为 `"plan"`，`page_count=planned_page_count=len(pages)`；`pdf_page_count` 单列实际 PDF 页数；契约新增 `page_count_source_enum=["plan","pdf"]` 与 `page_count_semantics` 守卫（含不一致时强制 `PAGE_COUNT_MISMATCH`）；示例、文档、自测同步 | 主用例 `page_count=8/planned=8/pdf=8/source=plan`；短材料 `2/2/2/plan`；页数偏差 8 计划/11 PDF 时 `source=plan` 且 `PAGE_COUNT_MISMATCH`，主状态 ok；`contract_guard.py` rc=0 |
+| D1-38 | P1 | 自测短材料夹具产出 1 页，与官方 `short_3p` 示例实测 2 页、`status=ok` 不一致 | 主控第三轮复测定位 | 自测改为独立 `short_3p_fixture`（3 页输入、4 章节，对齐官方示例文本结构），断言 `fixture_pdf_pages_3`、`page_count=planned_page_count=pdf_page_count=2`、`page_count_source=plan`、`output_pdf_pages_2`、`status=ok` | `selftest/run_selftest.py` 25/25、`determinism=true`；短材料实测 3 页输入 → 2 页稿与 2 页 PDF |
+
+复测汇总（v0.7.4）：`python selftest/run_selftest.py --fixtures <tmp>\fixtures\base --out <tmp>\selftest4` → `{"passed": 25, "failed": 0, "determinism": true}`；主用例 8 页 `status=ok`、`page_count_source=plan`；短材料 3 页输入 → 2 页稿与 2 页 PDF、`page_count_source=plan`。
+
+## 第七轮（v0.7.5 提升轮：官方页数语义与证据结构增强）
+
+| 编号 | 级别 | 现象 | 触发 | 修复 | 复测 |
+| --- | --- | --- | --- | --- | --- |
+| D1-39 | P0 | 顶层 `page_count` 仅报计划页数，与官方契约“最终成稿页数”语义不一致；`page_count_source` 仅在 `plan/pdf` 间取值 | 主控提升轮定位 | `common.py` 增 `pptx_page_count()` 与 `["pptx","pdf","none"]`；`make_result.py`/`starting_deck.py`/`run_pipeline.py` 顶层 `page_count` 取最终 PPTX 实际页数（仅 PDF 时取 PDF 页数，无输出 0），`planned_page_count` 独立，PDF 与最终不一致记 `PAGE_COUNT_MISMATCH`；`contract_guard.py` 重写页数守卫 | 主/短用例 `page_count=planned=pdf` 但来源均为 `pptx`；计划 8 页/deck 7 页合成守卫 rc=0；模板 11 页偏差用例 `status=ok`、source=pptx |
+| D1-40 | P1 | 主线/角色、备注去重、模板偏差、页码锚点、图表引用编号缺结构化审计 | 主控提升轮定位 | `deck_build.py` 页脚加 `T_role_tag`；`make_result.py` 新增 `narrative`/`notes_audit`/`template_audit`/`page_anchor_summary`/`figure_ref_audit`；`source_trace.py` 扩展图/表引用解析与编号一致/论文页码锚点；非通过项只写 limits 不改主状态 | 主用例 `clarity_pass=true`、`notes_audit.pass=true`、`deviations_total=22`、`page_anchor_pass=true` 7/7、`figure_ref_audit` 4/4 |
+| D1-41 | P1 | `coverage=1.0` 与 `coverage_status=limited` 同名字段易语义冲突 | 主控提升轮定位 | `result.json` 删除 numeric `coverage` 别名，改为 `slot_fill_rate` 与 `content_coverage`，新增 `coverage_semantics`；`run_pipeline.py` 摘要改输出 `slot_fill_rate`/`coverage_status`；文档与示例同步 | 短材料 `coverage_status=limited`、`slot_fill_rate=1.0`、`coverage_semantics.consistent=true`，`status=ok` |
+| D1-42 | P1 | naive 基线未清模板自带页导致基线页数虚高，缺原始输出保存 | 主控提升轮定位 | `baseline_compare.py` 先 `clear_template_slides`，优先摘要章节否则最长章节，写 `baseline_raw.json` 保存基线/技能逐页原文与快照哈希；根 `gain_report.json` 按本轮实测重生成 | 主用例基线 1 页、技能 8 页；覆盖 0→1、数字可回溯 0→1、备注 0→1 |
+| D1-43 | P1 | 自测用例需跟新页数语义并覆盖新增能力 | 提升轮同步 | `selftest/run_selftest.py` 来源断言改 `pptx`，增加计划/最终分离守卫正向用例与 7 项能力检查；`selftest/make_fixtures.py` 契约枚举同步 | `selftest/run_selftest.py` 32/32、`determinism=true`；短材料 2 页 `status=ok` |
+
+复测汇总（v0.7.5）：`python selftest/run_selftest.py --fixtures <tmp>\fixtures\base --out <tmp>\selftest5`（完整模式）→ `{"passed": 32, "failed": 0, "determinism": true}`；主用例 8 页 `status=ok`、`page_count_source=pptx`、`guard rc=0`；短材料 2 页 `status=ok`、`coverage_status=limited`、`slot_fill_rate=1.0`。
+
+
+## 第九轮（v0.7.6 最终复核修复）
+
+| 编号 | 级别 | 现象 | 触发 | 修复 | 复测 |
+| --- | --- | --- | --- | --- | --- |
+| D1-44 | P1 | 固定 330pt 裁剪把 900×520 源图拉成 1488×563，aspect 1.7308→2.643 | 最终复核 | `paper_index.py` 提取嵌入原图 bytes+bbox 记录 source/aspect；`deck_build.py` fit_picture 按源宽高比 contain 等比缩放留白 | 独立审计 `aspect_errors=[]`，误差≤0.02 |
+| D1-45 | P1 | 表锚点页 tables=0、table_refs_resolved 不足；p2 漏图 | 最终复核 | `paper_index.py` 解析 Markdown/对齐/短/不齐列网格；`deck_build.py` 插入原生 GraphicFrame table 与 picture；`source_trace.py` 逐页绑定图/表引用 | hidden p1/p2/p3 verify 12/12；表/图 refs resolved==total |
+| D1-46 | P1 | 方法等段整句逐字搬运，copy_ratio 高 | 最终复核 | `page_plan.py` 压缩式摘要与安全截断；`ensure_point_coverage` 维持要点覆盖 | 独立审计 copy_ratio<0.5、无连续 4 句原文 |
+| D1-47 | P1 | B p3 目标 3 页只出 1 页仍 ok；无文字 PDF 仍 ok 生成泛化封面；缺表/追溯不完整仍 ok | 最终复核 | `make_result.py` 状态由阻断项驱动（PAGE_COUNT_TARGET_MISMATCH、TABLE_MISSING、FIGURE_MISSING、SOURCE_TRACE_INCOMPLETE、EVIDENCE_PAGES_LT_MIN、NO_TEXT_LAYER、INDEX_FAILED 等）；`paper_index.py` 无文字层直接失败不建稿 | primary strict 14/14 全过；hidden h1/h2 honest/explicit=true；b2 failed 无 deck |
+| D1-48 | P1 | 加密 PDF 失败边界缺 pptx_path/pdf_path/pdf_page_count 等必填字段 | 最终复核 | 失败出口按 output_contract 填合法占位类型和全部必填字段、明确 failure code 并写结构化 result.json | b1 strict `boundary_encrypted_explicit` 通过，contract_ok=true |
+
+复测汇总（v0.7.6）：`selftest/run_selftest.py` 32/32、`determinism=true`；primary c7b-p1/p2/p3 strict 14/14、boundary b1/b2 strict 通过；hidden p1/p2/p3 verify 12/12/12，h1/h2 honest=true、explicit=true、contract_ok=true。
+
+## 第十轮（v0.7.8 失败出口契约修复）
+
+| 编号 | 级别 | 现象 | 触发 | 修复 | 复测 |
+| --- | --- | --- | --- | --- | --- |
+| D1-49 | P0 | `c7b-b1-encrypted` / `c7b-b2-notext` 的 `pptx_path`、`pdf_path`、`pdf_page_count` 三键存在但值为 null，平台按缺失处理，每例 3 项 `MISSING_REQUIRED`，契约门禁 FAIL | 第二轮本地严格复测 | `run_pipeline.py` 的 `abort_result` 写 `not_generated` 哨兵、`pdf_page_count=0`、`page_count=0`、`planned_page_count=0`、`page_count_source="none"`、`pages=[]`、`limits` 含 `PIPELINE_ABORTED` 与 `no_deck_generated:<CODE>`；`make_result.py` 同步非 null 取值 | b1/b2 各 3 次：13/13 必填非 null、契约 0 违规、输出无 pptx/pdf |
+| D1-50 | P1 | `artifacts.paper_index` 固定指向 `/app/output/paper_index.json`，失败出口未生成该文件，属悬空引用 | 第二轮本地严格复测 | 新增 `existing_artifacts()` 只收真实文件；无产物时 `artifacts={}` 并记 `NO_ARTIFACTS_GENERATED`，部分产物记 `ARTIFACTS_PARTIAL:<keys>` | b1/b2 的 artifacts 只剩真实 `paper_index.json`，守卫 artifacts 检查 0 违规 |
+| D1-51 | P1 | `contract_guard.py` 只查 required_fields 键是否存在，不查 null，也没有类型断言，拦不住本次缺陷；`PLAN_FAILED` 分支未跑守卫 | 根因复核 | 增加 `required_fields_non_null`、`FIELD_TYPES` 类型断言（int 拒绝 bool）、`not_generated` 哨兵语义、`artifacts` 禁哨兵；`PLAN_FAILED` 补跑守卫并按结果返回退出码 | 旧 v0.7.6 结果喂新守卫 rc=1（3 项 null 被拦）；v0.7.8 结果 rc=0 |

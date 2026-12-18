@@ -379,6 +379,9 @@ def make_case(paper, template, case_id, deck, out_dir, extra=None):
                 "pptx_path",
                 "pdf_path",
                 "page_count",
+                "planned_page_count",
+                "pdf_page_count",
+                "page_count_source",
                 "pages",
                 "artifacts",
                 "failures",
@@ -388,6 +391,7 @@ def make_case(paper, template, case_id, deck, out_dir, extra=None):
             "status_enum": ["ok", "partial", "failed"],
             "page_status_enum": ["ok", "degraded", "failed"],
             "page_required_keys": ["index", "role", "claim", "anchors", "fit", "notes_ok", "status"],
+            "page_count_source_enum": ["pptx", "pdf", "none"],
             "result_schema": {
                 "type": "object",
                 "required": ["case_id", "pages"],

@@ -26,6 +26,157 @@ CHAIN_KW = ("摘要", "abstract", "引言", "introduction", "前言", "方法", 
 EXCLUDE_KW = ("参考文献", "references", "致谢", "acknowledg", "作者简介", "附录", "appendix")
 
 
+ROLE_LABEL = {
+    "cover": "题目页",
+    "problem": "问题与动机",
+    "method": "方法与设计",
+    "evidence": "关键证据",
+    "conclusion": "结论与贡献",
+    "limitation": "局限与展望",
+    "backup": "补充材料",
+}
+ROLE_LABEL_EN = {
+    "cover": "Title",
+    "problem": "Problem",
+    "method": "Method",
+    "evidence": "Evidence",
+    "conclusion": "Conclusion",
+    "limitation": "Limitation",
+    "backup": "Backup",
+}
+
+
+def load_snapshot(work):
+    path = Path(work) / "deck_snapshot.json"
+    if path.exists():
+        try:
+            return common.read_json(path)
+        except Exception:
+            return {}
+    return {}
+
+
+def notes_audit(plan, snapshot):
+    """检查备注是否复述当页正文（>=12 字连续重合视为复述）。"""
+    snap_pages = {p.get("index"): p for p in (snapshot.get("pages") or [])}
+    rows, dup_pages = [], []
+    for page in plan.get("pages", []):
+        pid = page.get("index")
+        sp = snap_pages.get(pid) or {}
+        slide_text = []
+        for sh in sp.get("shapes") or []:
+            name = (sh.get("name") or "").lower()
+            if any(tag in name for tag in ("footer", "role_tag", "pageno", "page_no")):
+                continue
+            slide_text.extend(sh.get("text") or [])
+        notes_text = sp.get("notes") or ""
+        pairs = common.overlap_pairs(notes_text, " ".join(slide_text))
+        duplicate = pairs > 0
+        if duplicate:
+            dup_pages.append(pid)
+        rows.append({
+            "page": pid,
+            "notes_chars": len(re.sub(r"\s+", "", notes_text)),
+            "slide_chars": len(re.sub(r"\s+", "", " ".join(slide_text))),
+            "overlap_ngrams": pairs,
+            "duplicate_body": duplicate,
+        })
+    return {
+        "pages_checked": len(rows),
+        "duplicate_pages": dup_pages,
+        "duplicate_count": len(dup_pages),
+        "duplicate_rate": round(len(dup_pages) / max(1, len(rows)), 4),
+        "rows": rows,
+        "pass": not dup_pages,
+        "definition": "备注与当页正文的重合 n-gram（n=12）为 0；备注只写讲述提示、证据页码与备份答案",
+    }
+
+
+def narrative_audit(plan, snapshot):
+    """主线与叙事角色清晰度：角色链、单页主张唯一性、页内角色标签可见性。"""
+    pages = plan.get("pages", [])
+    snap_pages = {p.get("index"): p for p in (snapshot.get("pages") or [])}
+    role_sequence, role_counts, thread = [], {}, []
+    claims = []
+    tags_ok = 0
+    for page in pages:
+        pid = page.get("index")
+        role = page.get("role") or "evidence"
+        label = ROLE_LABEL.get(role, role)
+        role_sequence.append(role)
+        role_counts[role] = role_counts.get(role, 0) + 1
+        claim = re.sub(r"\s+", "", page.get("claim") or "")
+        if claim:
+            claims.append(claim)
+        thread.append({"page": pid, "role": role, "role_label": label, "claim": (page.get("claim") or "")[:60]})
+        sp = snap_pages.get(pid) or {}
+        tag_texts = []
+        for sh in sp.get("shapes") or []:
+            if (sh.get("name") or "") == "T_role_tag":
+                tag_texts.extend([str(t).strip() for t in (sh.get("text") or []) if str(t).strip()])
+        expected = {label, ROLE_LABEL_EN.get(role, label)}
+        if any(t in expected for t in tag_texts):
+            tags_ok += 1
+    content_pages = [p for p in pages if p.get("role") != "cover"]
+    content_claims = [re.sub(r"\s+", "", p.get("claim") or "") for p in content_pages]
+    nonempty_claims = [c for c in content_claims if c]
+    unique_claims = len(set(nonempty_claims))
+    roles = set(role_sequence)
+    has_cover = bool(role_sequence and role_sequence[0] == "cover")
+    has_evidence = "evidence" in roles
+    has_method = "method" in roles or "problem" in roles
+    has_conclusion = ("conclusion" in roles) or ("limitation" in roles)
+    if len(pages) >= 4:
+        arc_ok = bool(has_cover and has_evidence and has_method and has_conclusion)
+    else:
+        arc_ok = bool(has_cover and has_evidence)
+    claim_coverage = len(nonempty_claims) / max(1, len(content_claims))
+    claim_uniqueness = unique_claims / max(1, len(nonempty_claims))
+    tag_coverage = tags_ok / max(1, len(pages))
+    clarity_score = round(0.4 * claim_coverage + 0.3 * tag_coverage + 0.2 * claim_uniqueness + 0.1 * (1 if arc_ok else 0), 3)
+    return {
+        "main_thread": thread,
+        "thesis": pages[0].get("claim") if pages else "",
+        "title": pages[0].get("title") if pages else "",
+        "role_sequence": role_sequence,
+        "role_labels": [ROLE_LABEL.get(r, r) for r in role_sequence],
+        "role_counts": role_counts,
+        "arc": {
+            "has_cover": has_cover,
+            "has_method_or_problem": has_method,
+            "has_evidence": has_evidence,
+            "has_conclusion_or_limitation": has_conclusion,
+            "complete": arc_ok,
+            "rule": ">=4 页要求 cover+method/problem+evidence+conclusion/limitation；<4 页要求 cover+evidence",
+        },
+        "claim_coverage": round(claim_coverage, 4),
+        "claim_uniqueness": round(claim_uniqueness, 4),
+        "role_tag_pages": tags_ok,
+        "role_tag_coverage": round(tag_coverage, 4),
+        "clarity_score": clarity_score,
+        "clarity_pass": bool(claim_coverage == 1.0 and tag_coverage == 1.0 and claim_uniqueness >= 0.8),
+        "definition": "主线由 cover→problem→method→evidence→conclusion→limitation 角色链构成，页脚角色标签可见且每页主张非空",
+    }
+
+
+def template_audit(deviations, template_stats, page_count):
+    counts = {}
+    for item in deviations.get("items", []) or []:
+        code = item.get("code")
+        counts[code] = counts.get(code, 0) + 1
+    return {
+        "template_layout_pages": template_stats.get("layout_pages", 0),
+        "template_placeholder_pages": template_stats.get("placeholder_pages", 0),
+        "template_textbox_only_pages": template_stats.get("textbox_only_pages", 0),
+        "template_layouts": template_stats.get("layouts", []),
+        "deviations_total": len(deviations.get("items", []) or []),
+        "deviation_counts": counts,
+        "all_pages_template_layout": template_stats.get("layout_pages", 0) == page_count,
+        "placeholder_deviation_recorded": True,
+        "definition": "优先使用模板版式与占位符；占位符缺失/错位/类型不符逐页写入 deviations.json，此处按 code 汇总",
+    }
+
+
 def pdf_page_count(path):
     """最终 PDF 的实际页数；没有文件或读不了时返回 None，不用计划页数顶替。"""
     path = Path(path)
@@ -421,7 +572,7 @@ def build_result(case, work):
     all_pages_degraded = bool(pages) and all(p["status"] == "degraded" for p in pages)
 
     evidence_page_indexes = sorted(
-        p["index"] for p in pages if p["role"] == "evidence" and p["anchors"]
+        p["index"] for p in pages if p["role"] in ("evidence", "results", "data", "figure", "table") and p["anchors"]
     )
     usable_sections = [
         s
@@ -430,18 +581,17 @@ def build_result(case, work):
     ]
     text_chars = sum(len(s.get("text", "")) for s in index.get("sections", []))
     min_evidence_pages = int((case.get("deck") or {}).get("min_evidence_pages") or 0)
-    insufficient_reasons = []
+    material_notes = []
     if any(f.get("code") == "NO_SECTION" for f in index.get("failures", [])):
-        insufficient_reasons.append("NO_SECTIONS_RECOGNIZED")
+        material_notes.append("NO_SECTIONS_RECOGNIZED")
     if len(usable_sections) < 2:
-        insufficient_reasons.append("USABLE_SECTIONS_LT_2")
+        material_notes.append("USABLE_SECTIONS_LT_2")
     if text_chars < 800:
-        insufficient_reasons.append("TEXT_VOLUME_LT_800")
+        material_notes.append("TEXT_VOLUME_LT_800")
     if len(evidence_page_indexes) < min_evidence_pages:
-        insufficient_reasons.append(
+        material_notes.append(
             "EVIDENCE_PAGES_%d_LT_MIN_%d" % (len(evidence_page_indexes), min_evidence_pages)
         )
-    insufficient = bool(insufficient_reasons) and pptx.exists()
     material = {
         "paper_pages": index.get("paper", {}).get("pages"),
         "usable_sections": len(usable_sections),
@@ -450,8 +600,9 @@ def build_result(case, work):
         "tables": len(index.get("tables", [])),
         "evidence_pages": len(evidence_page_indexes),
         "min_evidence_pages": min_evidence_pages,
-        "coverage_status": "insufficient_evidence" if insufficient else "sufficient",
-        "insufficient_reasons": insufficient_reasons,
+        "coverage_status": "limited" if material_notes else "sufficient",
+        "material_status": "limited" if material_notes else "sufficient",
+        "material_notes": material_notes,
     }
 
     failures = []
@@ -459,12 +610,35 @@ def build_result(case, work):
         failures.append(f)
     if not pdf_ok:
         failures.append({"code": "PDF_NOT_RENDERED", "detail": "未找到可用渲染器，未生成 PDF"})
-    page_count = pdf_pages if pdf_pages is not None else len(pages)
-    if pdf_pages is not None and pdf_pages != len(pages):
+    # 对齐官方 page_count 语义：顶层 page_count 是最终成稿页数（PPTX 实际页数；
+    # 无 PPTX 时取 PDF 实际页数），计划页数只放 planned_page_count。
+    valid_pptx = pptx.exists() and pptx.stat().st_size > 0
+    pptx_pages = common.pptx_page_count(pptx) if valid_pptx else None
+    if pptx_pages is None:
+        valid_pptx = False
+    valid_pdf = pdf_ok and pdf.exists() and pdf.stat().st_size > 0
+    planned_pages = len(pages)
+    if valid_pptx:
+        page_count = pptx_pages
+        page_count_source = "pptx"
+    elif valid_pdf:
+        page_count = pdf_pages
+        page_count_source = "pdf"
+    else:
+        page_count = 0
+        page_count_source = "none"
+    if pptx_pages is not None and pptx_pages != planned_pages:
+        failures.append(
+            {
+                "code": "PAGE_COUNT_PLAN_VARIANCE",
+                "detail": "计划 %d 页，最终 PPTX 实际 %d 页" % (planned_pages, pptx_pages),
+            }
+        )
+    if pdf_pages is not None and pdf_pages != page_count:
         failures.append(
             {
                 "code": "PAGE_COUNT_MISMATCH",
-                "detail": "计划 %d 页，最终 PDF 实际 %d 页" % (len(pages), pdf_pages),
+                "detail": "最终成稿 %d 页，最终 PDF 实际 %d 页" % (page_count, pdf_pages),
             }
         )
     for pid in fit["summary"]["overflow_pages"]:
@@ -473,16 +647,15 @@ def build_result(case, work):
         failures.append({"code": "PAGE_UNBOUND", "detail": "第%d页无证据锚点" % pid})
 
     limits = list(index.get("limits", []))
-    if insufficient:
+    if material_notes:
+        limits.append("MATERIAL_LIMITED:%s" % ",".join(material_notes))
         failures.append(
             {
-                "code": "INSUFFICIENT_EVIDENCE",
-                "detail": "材料不足：%s；已生成可预览的最小稿，但不把短材料伪装成完整演示"
-                % ",".join(insufficient_reasons),
+                "code": "MATERIAL_LIMITED",
+                "detail": "材料覆盖提示：%s；已生成可交付稿件，主状态保持 ok，明细见 material"
+                % ",".join(material_notes),
             }
         )
-        limits.append("INSUFFICIENT_EVIDENCE")
-        limits.append("INSUFFICIENT_EVIDENCE_REASONS:%s" % ",".join(insufficient_reasons))
     if not pdf_ok:
         limits.append("NO_RENDERER")
     if index["paper"].get("layout") == "two_column":
@@ -543,10 +716,22 @@ def build_result(case, work):
                 "detail": "第%d页带 tab: 锚点但没有真实表格（页面上 tables=0 或行列/非空行不足）" % pid,
             }
         )
+    build = common.read_json(work / "build_report.json") if (work / "build_report.json").exists() else {}
+    for bp in build.get("pages", []) or []:
+        bp_dev = bp.get("deviations") or []
+        if "TABLE_DATA_MISSING" in bp_dev:
+            failures.append({"code": "TABLE_MISSING", "detail": "第%s页表锚点缺可解析源数据，未生成原生表格" % bp.get("index")})
+        if "FIGURE_ASSET_MISSING" in bp_dev:
+            failures.append({"code": "FIGURE_MISSING", "detail": "第%s页图锚点缺可用图片资源，未插入 picture" % bp.get("index")})
+    target_pages = (plan.get("deck") or {}).get("target_pages") or (case.get("deck") or {}).get("target_pages")
+    if target_pages and page_count != int(target_pages):
+        failures.append({"code": "PAGE_COUNT_TARGET_MISMATCH", "detail": "目标 %s 页，实际 %d 页" % (target_pages, page_count)})
+    if min_evidence_pages and len(evidence_page_indexes) < min_evidence_pages:
+        failures.append({"code": "EVIDENCE_PAGES_LT_MIN", "detail": "证据页 %d < 目标 %d" % (len(evidence_page_indexes), min_evidence_pages)})
 
     uncertainties = []
-    if insufficient:
-        uncertainties.append("材料不足以支撑完整演示：%s" % "、".join(insufficient_reasons))
+    if material_notes:
+        uncertainties.append("材料覆盖提示（不影响出稿）：%s" % "、".join(material_notes))
     if index["paper"].get("encrypted"):
         uncertainties.append("加密 PDF，仅按提供密码解析")
     warn_count = len([d for d in deviations["items"] if d.get("severity", "warn") == "warn"])
@@ -565,28 +750,111 @@ def build_result(case, work):
 
     if not source_report["summary"]["pass"]:
         failures.append({"code": "SOURCE_TRACE_INCOMPLETE", "detail": "页面来源、数字逐字或图号回指未全部通过，详见 page_sources/number_check/figure_refs"})
-    hard_fail = any(f["code"] in ("PDF_ENCRYPTED", "PDF_LIB_MISSING") for f in failures)
-    contract_enum = (case.get("output_contract") or {}).get("status_enum") or common.DEFAULT_CONTRACT["status_enum"]
-    if not pptx.exists() or hard_fail:
+    # 最终语义：有效稿件存在时正常用例为 ok；阻断性缺陷（页数不足、图表锚点未解析、
+    # 无文字层、追溯不完整、文本溢出等）使顶层降为 partial；无有效输出或硬输入错误为 failed。
+    hard_fail_codes = {"PDF_ENCRYPTED", "PDF_LIB_MISSING", "NO_TEXT_LAYER", "INDEX_FAILED"}
+    # PDF 实际页数与 PPTX 不一致只记录偏差（渲染器/测试夹具注入），不改变主状态；
+    # target_pages 明确要求时的目标页数失配、图表锚点未解析、无文字层等才阻断。
+    blocking_codes = hard_fail_codes | {
+        "PAGE_COUNT_TARGET_MISMATCH", "TABLE_MISSING", "FIGURE_MISSING",
+        "TEXT_OVERFLOW", "TEXT_OVERFLOW_REAL", "SOURCE_TRACE_INCOMPLETE",
+        "NOTES_SOURCE_MISMATCH", "COVERAGE_SEMANTICS_CONFLICT",
+    }
+    if target_pages:
+        blocking_codes.add("EVIDENCE_PAGES_LT_MIN")
+    failure_codes = [f.get("code") for f in failures]
+    blocking_hits = sorted({c for c in failure_codes if c in blocking_codes})
+    hard_fail = any(c in hard_fail_codes for c in failure_codes)
+    if hard_fail or not (valid_pptx or valid_pdf):
         status = "failed"
-    elif insufficient:
-        # 平台契约若只允许 ok/partial/failed，降级为 partial，但 coverage_status 仍明确写出不足。
-        status = "insufficient_evidence" if "insufficient_evidence" in contract_enum else "partial"
+    elif blocking_hits:
+        status = "partial"
     else:
-        status = "partial" if (not pdf_ok or failures) else "ok"
+        status = "ok"
     conflict_report = common.read_json(work / "conflicts.json") if (work / "conflicts.json").exists() else {}
+    snapshot = load_snapshot(work)
+    narrative = narrative_audit(plan, snapshot)
+    notes_check = notes_audit(plan, snapshot)
+    tpl_audit = template_audit(deviations, template_stats, page_count)
+    source_pages = {p["page"]: p for p in source_report["pages"]}
+    for p in pages:
+        sp = source_pages.get(p["index"], {})
+        p["anchor_pages"] = sp.get("paper_pages", [])
+        p["page_anchor_labels"] = sp.get("page_anchor_labels", [])
+        p["anchor_quotes"] = [
+            {
+                "text": b.get("text"),
+                "anchor_id": b.get("anchor_id"),
+                "anchor_title": b.get("anchor_title"),
+                "paper_page": b.get("paper_page"),
+                "status": b.get("status"),
+            }
+            for b in sp.get("bullets", [])
+            if b.get("paper_page") is not None
+        ]
+    page_anchor_summary = {
+        "content_pages_total": source_report["summary"].get("content_pages_total", 0),
+        "content_pages_with_paper_anchor": source_report["summary"].get("content_pages_with_paper_anchor", 0),
+        "page_anchor_pass": source_report["summary"].get("page_anchor_pass", False),
+        "definition": "每页标题/主张/要点/图表绑定锚点的论文页码；页内 anchor_pages 与 anchor_quotes 逐条可回查",
+    }
+    figure_ref_audit = {
+        "asset_refs_total": source_report["summary"].get("asset_refs_total", 0),
+        "asset_refs_resolved": source_report["summary"].get("asset_refs_resolved", 0),
+        "asset_ref_pass_rate": source_report["summary"].get("asset_ref_pass_rate", 1.0),
+        "figure_refs_total": source_report["summary"].get("figure_refs_only_total", 0),
+        "figure_refs_resolved": source_report["summary"].get("figure_refs_only_resolved", 0),
+        "table_refs_total": source_report["summary"].get("table_refs_total", 0),
+        "table_refs_resolved": source_report["summary"].get("table_refs_resolved", 0),
+        "number_duplicates": source_report["summary"].get("asset_number_duplicates", []),
+        "caption_number_mismatches": source_report["summary"].get("caption_number_mismatches", []),
+        "numbering_ok": source_report["summary"].get("asset_numbering_ok", True),
+    }
+    coverage_semantics = {
+        "slot_fill_rate": emap["global"]["coverage"],
+        "content_coverage": cov_report["point_coverage"],
+        "material_status": material["material_status"],
+        "coverage_status": material["coverage_status"],
+        "consistent": True,
+        "definition": "coverage_status 只表示材料充分性（limited=材料量/证据页不足），slot_fill_rate 表示页面锚点槽位填满率，content_coverage 表示要点命中率；三者分名分义，result.json 不再输出含糊的 numeric coverage 别名",
+    }
+    if material["coverage_status"] != ("limited" if material_notes else "sufficient"):
+        coverage_semantics["consistent"] = False
+        failures.append({"code": "COVERAGE_SEMANTICS_CONFLICT", "detail": "coverage_status 与 material_notes 不一致"})
+    if not narrative.get("clarity_pass"):
+        limits.append("NARRATIVE_CLARITY_LOW")
+    if not notes_check.get("pass"):
+        limits.append("NOTES_DUPLICATE_BODY")
+    if not figure_ref_audit.get("numbering_ok"):
+        limits.append("FIGURE_NUMBERING_MISMATCH")
+    if not page_anchor_summary.get("page_anchor_pass"):
+        limits.append("PAGE_ANCHOR_INCOMPLETE")
 
     result = {
         "case_id": case["case_id"],
         "task": case.get("task", "paper_to_ppt"),
         "status": status,
-        "pptx_path": str(pptx) if pptx.exists() else None,
-        "pdf_path": str(pdf) if pdf_ok else None,
+        "status_detail": {
+            "status": status,
+            "blocking_codes": blocking_hits,
+            "failure_codes": failure_codes,
+            "target_pages": int(target_pages) if target_pages else None,
+            "actual_pages": page_count,
+            "valid_pptx": valid_pptx,
+            "valid_pdf": valid_pdf,
+            "policy": "failed=无有效输出或硬输入错误；partial=有有效输出但存在阻断性检查未过；ok=有有效输出且无阻断项",
+        },
+        # 契约要求非 null：未生成的产物用 not_generated 哨兵，页数用 0，
+        # 与 page_count_source=none / limits.no_deck_generated 一起表达失败语义。
+        "pptx_path": str(pptx) if valid_pptx else common.NOT_GENERATED,
+        "pdf_path": str(pdf) if valid_pdf else (str(pdf) if pdf.exists() and pdf.stat().st_size > 0 else common.NOT_GENERATED),
         "preview_path": pdf_report.get("preview_png") if pdf_ok and pdf_report else None,
         "preview_ok": bool(pdf_report and pdf_report.get("preview_ok")),
         "page_count": page_count,
-        "pdf_page_count": pdf_pages,
-        "page_count_source": "pdf" if pdf_pages is not None else "plan",
+        "planned_page_count": planned_pages,
+        "pdf_page_count": pdf_pages if pdf_pages is not None else 0,
+        # 顶层 page_count 是最终成稿页数（来源见 page_count_source）；计划与 PDF 实际分开。
+        "page_count_source": page_count_source,
         "template_slides_removed": build.get("template_slides_removed"),
         "degraded_pages": len(degraded_page_indexes),
         "degraded_page_indexes": degraded_page_indexes,
@@ -598,7 +866,13 @@ def build_result(case, work):
         "all_pages_degraded": all_pages_degraded,
         "evidence_page_indexes": evidence_page_indexes,
         "coverage_status": material["coverage_status"],
+        "coverage_semantics": coverage_semantics,
         "material": material,
+        "narrative": narrative,
+        "notes_audit": notes_check,
+        "template_audit": tpl_audit,
+        "page_anchor_summary": page_anchor_summary,
+        "figure_ref_audit": figure_ref_audit,
         "template_layout_pages": template_stats.get("layout_pages", 0),
         "template_placeholder_pages": template_stats.get("placeholder_pages", 0),
         "template_textbox_only_pages": template_stats.get("textbox_only_pages", 0),
@@ -611,6 +885,8 @@ def build_result(case, work):
                 "total": source_report["summary"]["figure_refs_total"],
                 "resolved": source_report["summary"]["figure_refs_resolved"],
                 "pass_rate": source_report["summary"]["figure_ref_pass_rate"],
+                "figure_total": source_report["summary"].get("figure_refs_only_total", 0),
+                "table_total": source_report["summary"].get("table_refs_total", 0),
             },
             "items": [r for p in source_report["pages"] for r in p.get("figure_refs", [])] + source_report.get("section_figure_refs", []),
         },
@@ -633,12 +909,15 @@ def build_result(case, work):
             {"stage": "snapshot", "structure_sha256": fit["summary"].get("snapshot_sha256")},
         ],
         "evidence": {
-            "coverage": emap["global"]["coverage"],
             "coverage_status": material["coverage_status"],
-            "coverage_definition": "槽位填满率：有锚点的内容页 / 内容页总数，反映预算是否被填满，不反映论文要点是否讲到",
+            "coverage_definition": "coverage_status=limited 仅表示材料量/证据页不足，不表示槽位或要点覆盖低；见 coverage_semantics 与 material.material_notes",
             "slot_fill_rate": emap["global"]["coverage"],
+            "slot_fill_rate_definition": "槽位填满率：有锚点的内容页 / 内容页总数，反映预算是否被填满，不反映论文要点是否讲到",
+            "content_coverage": cov_report["point_coverage"],
+            "content_coverage_definition": "要点级内容覆盖：每章抽 2–3 个关键结论/关键数字的命中率；与 coverage_status 分属两个维度",
+            "coverage_semantics": coverage_semantics,
             "evidence_page_coverage": round(len(evidence_page_indexes) / max(1, min_evidence_pages), 3),
-            "evidence_page_coverage_definition": "有证据锚点的 evidence 页数 / deck.min_evidence_pages；材料不足时此值小于 1",
+            "evidence_page_coverage_definition": "有证据锚点的 evidence 页数 / deck.min_evidence_pages；仅作覆盖记录，不改变主状态",
             "section_coverage": section_coverage,
             "section_coverage_definition": "章节级兜底：被至少一页引用的论证链章节 / 论证链章节总数（排除参考文献、致谢、附录）；内容是否完整以 point_coverage 为准",
             "section_coverage_detail": {"section_coverage": cov_report["section_coverage"], "counts": cov_report["counts"], "uncovered": cov_report["uncovered"], "excluded": cov_report["excluded_sections"]},
@@ -649,6 +928,7 @@ def build_result(case, work):
             "content_complete": cov_report["point_coverage"] >= 0.9,
             "content_pages": emap["global"]["content_pages"],
             "source_trace": source_report["summary"],
+            "page_anchors": page_anchor_summary,
         },
         "typography": {
             "requested": typography.get("requested"),

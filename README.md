@@ -3,7 +3,7 @@
 把学术论文 PDF 转成**可放映、可编辑、可回溯**的学术汇报稿。输入一篇论文和一个模板，
 输出 pptx + PDF + 页级证据映射 + 结构快照，每页都能回指论文的图、表、章节与页码。
 
-包体：v0.7.2，50 个文本文件；包内未压缩总字节 450,952（以包根 `compliance_check.py` 实测为准）。根目录 `gain_report.json` 为三例真实基线 vs 技能汇总（含实测耗时/命令轮次）。
+包体：v0.7.8，50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。根目录 `gain_report.json` 为 naive 摘要贴页基线 vs 技能路径的对照（含原始逐页文本/快照与指标）。
 
 ## 目录结构
 
@@ -24,7 +24,7 @@ scripts/
   common.py              文本、数字、字体度量、契约公共函数
 references/              模板要求、页级大纲模板、证据与数据结构规范
 examples/                示例配置与真实运行记录
-gain_report.json         根目录增益报告：三例基线 vs 技能指标、耗时分项与命令轮次（n=3 实测）
+gain_report.json         根目录增益报告：naive 贴页基线 vs 技能同输入对照（含基线原始逐页文本与指标）
 selftest/                三个模拟论文 + 四个破坏性案例 + 自测脚本
 ```
 
@@ -44,14 +44,15 @@ python scripts/contract_guard.py --case examples/case_experimental.json --result
 2. 数字只搬不算：页面数字必须出现在锚点原文里，单位随数字一起比对。
 3. 模板只读：只写占位符，占位符不足时按同一套边距规则新排并记录偏差，绝不改母版。
 
-## 验证过的结果（v0.7.2）
+## 验证过的结果（v0.7.8）
 
 - 自建 10 页长文（9 章、2 图 1 表）→ 8 页 `status=ok`，PDF 实际 8 页，11 页模板全部删除，`preview_ok=true`；第 5 页表 1 为真实 `python-pptx` 表格（3 行 2 列），`table_check.json` 记 `tables=1`、`missing_table_pages=[]`、`ok=true`。
 - 表格负向：删掉 deck 里的表格 shape 后 `table_check.py` 返回 5 并报 `missing_table_pages=[4]`（模板 11 页用例）；`source_trace` 对 `tab:` 锚点要求 `table_rendered=true`，无表不算绑定。
-- 自测 `selftest/run_selftest.py` 输出 `{"passed": 25, "failed": 0, "determinism": true}`。
-- 自建 3 页短材料 → `status=insufficient_evidence`，`coverage_status=insufficient_evidence`，2 页仍出稿，不写 `ok`。
+- 自测 `selftest/run_selftest.py` 输出 `{"passed": 32, "failed": 0, "determinism": true}`（完整模式）。
+- 自建 3 页短材料 → `status=ok`、`material.coverage_status=limited`、`failures` 含 `MATERIAL_LIMITED`，2 页稿与 2 页 PDF 照常交付，材料限制只作记录；短材料自测夹具与官方 `short_3p` 对齐，同样 3 页输入产出 2 页稿（`page_count=planned_page_count=pdf_page_count=2`、`page_count_source="pptx"`）。
+- 页数语义（对齐官方契约）：顶层 `page_count` = 最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`page_count_source ∈ {pptx,pdf,none}`；`planned_page_count` 单列计划页数，`pdf_page_count` 单列 PDF 实际页数；计划与最终不一致记 `PAGE_COUNT_PLAN_VARIANCE`，最终成稿与 PDF 不一致记 `PAGE_COUNT_MISMATCH`。
+- 叙事与证据：`narrative` 输出主线/角色链/清晰度，`notes_audit` 校验备注与正文 12-gram 不重复，`template_audit` 汇总占位符偏差，`source_trace` 与 `figure_ref_audit` 校验图表编号/引用/论文页码锚点，`coverage_semantics` 区分材料充分性与槽位/要点覆盖。
 - 三个模拟论文（实验型/综述型/理论型）各跑三次，结构快照哈希一致（`determinism: true`）。
 - 加密 PDF 明确失败（`PDF_ENCRYPTED`），不产出假 PPT。
 - 缺正文占位符、模板字体缺失、页数上限 4、公式为位图均不崩版。
-- 三例确定性对照：页级证据覆盖率 0 → 1.0，数字可回溯率 0 → 1.0，备注有效率 0 → 1.0。
-- 根 `gain_report.json`：n=3 实测，每个 case 2 条命令、0 重试；主路径平均 11.694 s、基线对照 0.408 s、合计 12.102 s（JSON 可解析，分项见 `efficiency.per_case`）。
+- naive 摘要贴页基线 vs 技能同输入：页级证据覆盖率 0 → 1.0，数字可回溯率 0 → 1.0，备注有效率 0 → 1.0；基线先用 `clear_template_slides` 清空模板自带页，优先摘要章节、否则最长章节，原始逐页文本与快照哈希保存在工作目录 `baseline_raw.json`。

@@ -267,11 +267,128 @@ def capability_checks(fixtures, out):
             "detail": integrity,
         }
     )
+
+    # 提升轮 A：叙事角色/备注去重/模板偏差/页码锚点/图表引用一致性与 coverage 语义统一
+    narrative = short.get("narrative") or {}
+    notes_audit = short.get("notes_audit") or {}
+    template_audit = short.get("template_audit") or {}
+    anchor_summary = short.get("page_anchor_summary") or {}
+    fig_audit = short.get("figure_ref_audit") or {}
+    evidence = short.get("evidence") or {}
+    coverage_sem = short.get("coverage_semantics") or {}
+    items.append(
+        {
+            "check": "capability:narrative_roles",
+            "ok": bool(narrative.get("clarity_pass"))
+            and narrative.get("role_tag_pages") == short.get("page_count")
+            and bool(narrative.get("main_thread")),
+            "detail": {
+                "role_sequence": narrative.get("role_sequence"),
+                "role_tag_pages": narrative.get("role_tag_pages"),
+                "clarity_score": narrative.get("clarity_score"),
+                "clarity_pass": narrative.get("clarity_pass"),
+            },
+        }
+    )
+    items.append(
+        {
+            "check": "capability:notes_not_duplicate_body",
+            "ok": bool(notes_audit.get("pass")) and notes_audit.get("duplicate_count") == 0,
+            "detail": {"pages_checked": notes_audit.get("pages_checked"), "duplicate_count": notes_audit.get("duplicate_count")},
+        }
+    )
+    items.append(
+        {
+            "check": "capability:template_placeholder_audit",
+            "ok": bool(template_audit.get("all_pages_template_layout"))
+            and template_audit.get("deviations_total", 0) >= short.get("page_count", 0)
+            and "BODY_BOX_RESIZED" in (template_audit.get("deviation_counts") or {}),
+            "detail": {
+                "all_pages_template_layout": template_audit.get("all_pages_template_layout"),
+                "deviations_total": template_audit.get("deviations_total"),
+                "deviation_counts": template_audit.get("deviation_counts"),
+            },
+        }
+    )
+    items.append(
+        {
+            "check": "capability:page_anchor_mapping",
+            "ok": bool(anchor_summary.get("page_anchor_pass"))
+            and anchor_summary.get("content_pages_with_paper_anchor") == anchor_summary.get("content_pages_total")
+            and all(p.get("anchor_pages") for p in short.get("pages", []) if p.get("role") != "cover"),
+            "detail": anchor_summary,
+        }
+    )
+    items.append(
+        {
+            "check": "capability:figure_table_ref_consistency",
+            "ok": bool(fig_audit.get("numbering_ok"))
+            and fig_audit.get("asset_refs_resolved") == fig_audit.get("asset_refs_total")
+            and fig_audit.get("asset_refs_total", 0) > 0
+            and fig_audit.get("table_refs_total", 0) > 0,
+            "detail": fig_audit,
+        }
+    )
+    short_result = common.read_json(out / "insufficient" / "work" / "result.json") if (out / "insufficient" / "work" / "result.json").exists() else {}
+    items.append(
+        {
+            "check": "capability:coverage_semantics_unified",
+            "ok": bool(coverage_sem.get("consistent"))
+            and "coverage" not in evidence
+            and evidence.get("slot_fill_rate") == 1.0
+            and evidence.get("content_coverage") is not None
+            and short.get("coverage_status") == "sufficient"
+            and short_result.get("coverage_status") == "limited"
+            and bool((short_result.get("coverage_semantics") or {}).get("consistent"))
+            and (short_result.get("evidence") or {}).get("slot_fill_rate") == 1.0
+            and "coverage" not in (short_result.get("evidence") or {}),
+            "detail": {
+                "main_coverage_status": short.get("coverage_status"),
+                "main_slot_fill_rate": evidence.get("slot_fill_rate"),
+                "main_content_coverage": evidence.get("content_coverage"),
+                "short_coverage_status": short_result.get("coverage_status"),
+                "short_slot_fill_rate": (short_result.get("evidence") or {}).get("slot_fill_rate"),
+                "has_ambiguous_coverage_key": "coverage" in evidence,
+            },
+        }
+    )
+
+    # naive 摘要贴页基线 vs Skill 同输入对照，保留原始输出与指标
+    baseline_work = target8
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "baseline_compare.py"), "--case", str(fixtures / "cases" / "case_exp_8p.json"), "--work", str(baseline_work)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    gain = common.read_json(baseline_work / "gain_report.json") if (baseline_work / "gain_report.json").exists() else {}
+    raw = common.read_json(baseline_work / "baseline_raw.json") if (baseline_work / "baseline_raw.json").exists() else {}
+    base_meta = (gain.get("baseline") or {}).get("meta") or {}
+    items.append(
+        {
+            "check": "capability:naive_baseline_vs_skill",
+            "ok": proc.returncode == 0
+            and (baseline_work / "baseline.pptx").exists()
+            and bool(gain.get("metrics"))
+            and base_meta.get("template_slides_cleared") is True
+            and 0 < (gain.get("baseline") or {}).get("pages", 0) <= 8
+            and (gain.get("skill") or {}).get("pages") == 8
+            and bool(raw.get("baseline", {}).get("pages_text"))
+            and bool(raw.get("skill", {}).get("pages_text")),
+            "detail": {
+                "rc": proc.returncode,
+                "baseline_pages": (gain.get("baseline") or {}).get("pages"),
+                "skill_pages": (gain.get("skill") or {}).get("pages"),
+                "baseline_meta": base_meta,
+                "metrics": gain.get("metrics"),
+            },
+        }
+    )
     return items
 
 
 def page_count_checks(fixtures, out):
-    """模板 11 页、计划 8 页：产物只能有 8 页；PDF 实际 11 页时必须 partial。"""
+    """模板 11 页、计划 8 页：产物只能有 8 页；PDF 实际 11 页时只记录偏差，主状态保持 ok。"""
     from pptx import Presentation
 
     base = out / "page_count"
@@ -348,8 +465,9 @@ def page_count_checks(fixtures, out):
         and summary.get("guard") is True
         and result.get("status") in ("ok", "partial")
         and result.get("page_count") == 8
+        and result.get("planned_page_count") == 8
         and result.get("pdf_page_count") == 8
-        and result.get("page_count_source") == "pdf"
+        and result.get("page_count_source") == "pptx"
         and result.get("template_slides_removed") == 11
         and result.get("all_pages_degraded") is False
         and "ALL_PAGES_DEGRADED" not in result.get("limits", [])
@@ -383,12 +501,79 @@ def page_count_checks(fixtures, out):
     )
     mismatch = common.read_json(mismatch_dir / "result.json") if (mismatch_dir / "result.json").exists() else {}
     mismatch_codes = {f.get("code") for f in mismatch.get("failures", [])}
-    mismatch_ok = mismatch.get("status") == "partial" and mismatch.get("page_count") == 11 and "PAGE_COUNT_MISMATCH" in mismatch_codes
+    mismatch_guard = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "contract_guard.py"),
+            "--case",
+            str(case_path),
+            "--result",
+            str(mismatch_dir / "result.json"),
+            "--index",
+            str(mismatch_dir / "paper_index.json"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    mismatch_ok = bool(
+        mismatch.get("status") == "ok"
+        and mismatch.get("page_count") == 8
+        and mismatch.get("planned_page_count") == 8
+        and mismatch.get("pdf_page_count") == 11
+        and mismatch.get("page_count_source") == "pptx"
+        and "PAGE_COUNT_MISMATCH" in mismatch_codes
+        and mismatch_guard.returncode == 0
+    )
+
+    # 计划与最终成稿页数分离：计划 8 页，实际 deck 7 页时 page_count=7（来源 pptx），
+    # planned_page_count 仍为 8，契约守卫应允许这种“计划≠最终”而不是强制相等。
+    variance_dir = base / "plan_final_variance"
+    if variance_dir.exists():
+        shutil.rmtree(variance_dir)
+    shutil.copytree(work, variance_dir)
+    vprs = Presentation(str(variance_dir / "deck.pptx"))
+    sld = vprs.slides._sldIdLst[-1]
+    r_id = sld.rId
+    vprs.slides._sldIdLst.remove(sld)
+    vprs.part.drop_rel(r_id)
+    vprs.save(str(variance_dir / "deck.pptx"))
+    vres = common.read_json(variance_dir / "result.json")
+    vres["pages"] = vres.get("pages", [])[:7]
+    vres["page_count"] = 7
+    vres["page_count_source"] = "pptx"
+    vres["planned_page_count"] = 8
+    vres["pptx_path"] = str(variance_dir / "deck.pptx")
+    # 失败出口契约：未生成 PDF 时 pdf_path 用 not_generated 哨兵、pdf_page_count=0，
+    # 不允许 null（平台按缺失处理）。
+    vres["pdf_path"] = common.NOT_GENERATED
+    vres["pdf_page_count"] = 0
+    if "NO_RENDERER" not in (vres.get("limits") or []):
+        vres.setdefault("limits", []).append("NO_RENDERER")
+    write_json(variance_dir / "result.json", vres)
+    variance_guard = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "contract_guard.py"),
+            "--case",
+            str(case_path),
+            "--result",
+            str(variance_dir / "result.json"),
+            "--index",
+            str(variance_dir / "paper_index.json"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    variance_ok = variance_guard.returncode == 0
     return {
         "check": "page_count:template_11p",
-        "ok": bool(normal and mismatch_ok),
+        "ok": bool(normal and mismatch_ok and variance_ok),
         "detail": {
             "planned_pages": result.get("page_count"),
+            "plan_final_variance_guard_rc": variance_guard.returncode,
+            "plan_final_variance": {"page_count": 7, "planned_page_count": 8, "page_count_source": "pptx"},
             "pdf_pages": result.get("pdf_page_count"),
             "page_count_source": result.get("page_count_source"),
             "template_slides_removed": result.get("template_slides_removed"),
@@ -401,6 +586,10 @@ def page_count_checks(fixtures, out):
             "normal_limits": result.get("limits"),
             "mismatch_status": mismatch.get("status"),
             "mismatch_page_count": mismatch.get("page_count"),
+            "mismatch_planned_page_count": mismatch.get("planned_page_count"),
+            "mismatch_page_count_source": mismatch.get("page_count_source"),
+            "mismatch_pdf_page_count": mismatch.get("pdf_page_count"),
+            "mismatch_guard_rc": mismatch_guard.returncode,
             "mismatch_codes": sorted(mismatch_codes),
             "table_shapes": table_shapes,
             "table_pages": table_pages,
@@ -479,7 +668,7 @@ def page_status_semantics_check(fixtures, out):
                 and "ALL_PAGES_DEGRADED" not in (result.get("limits") or [])
                 and "ALL_PAGES_DEGRADED" not in codes
                 and "PAGE_DEGRADED" in codes
-                and result.get("status") == "partial"
+                and result.get("status") == "ok"
             )
         else:
             ok = (
@@ -490,7 +679,7 @@ def page_status_semantics_check(fixtures, out):
                 and result.get("all_pages_degraded") is True
                 and "ALL_PAGES_DEGRADED" in (result.get("limits") or [])
                 and "ALL_PAGES_DEGRADED" in codes
-                and result.get("status") == "partial"
+                and result.get("status") == "ok"
             )
         checks.append(
             {
@@ -523,28 +712,52 @@ def import_typography_check(fixtures, out):
 
 
 def insufficient_case_check(fixtures, out):
-    """3 页短材料：必须明确 insufficient_evidence，不崩溃、不伪装成 ok。"""
+    """独立 3 页短材料夹具：对齐官方 short_3p 行为，生成 2 页稿与 2 页 PDF，status=ok。"""
     import pymupdf
 
     base = out / "insufficient"
     if base.exists():
         shutil.rmtree(base)
-    base.mkdir(parents=True, exist_ok=True)
-    pdf = base / "short3.pdf"
+    fixture_dir = base / "short_3p_fixture"
+    fixture_dir.mkdir(parents=True, exist_ok=True)
+    pdf = fixture_dir / "short3.pdf"
     doc = pymupdf.open()
-    for title, lines in (
-        ("短材料测试：仅三页", ["1 摘要", "样本量为 12，去除率为 45.2%。"]),
-        ("2 方法", ["2 方法", "反应时间 30 min，温度 25 摄氏度。"]),
-        ("3 结论", ["3 结论", "短材料无法支撑完整演示。"]),
-    ):
+    pages = [
+        (
+            "短材料测试：仅三页的摘要",
+            [
+                ("1 摘要", 16),
+                ("本文仅用于验证短输入处理。样本量为 12，去除率为 45.2%。", 11),
+                ("结果只作流程检查，不构成完整论证。", 11),
+            ],
+        ),
+        (
+            "2 方法",
+            [
+                ("2 方法", 16),
+                ("采用批次实验，温度 25 摄氏度，反应时间 30 min。", 11),
+                ("所有样品重复 3 次。", 11),
+            ],
+        ),
+        (
+            "3 结论",
+            [
+                ("3 结论", 16),
+                ("短材料仍可生成最小稿，但应把材料有限原因记录在案。", 11),
+            ],
+        ),
+    ]
+    for title, lines in pages:
         page = doc.new_page(width=595, height=842)
         page.insert_text((56, 62), title, fontsize=18, fontname="china-s")
         y = 110
-        for line in lines:
-            page.insert_text((56, y), line, fontsize=11, fontname="china-s")
-            y += 28
+        for text, size in lines:
+            page.insert_text((56, y), text, fontsize=size, fontname="china-s")
+            y += 30
     doc.save(str(pdf))
     doc.close()
+    with pymupdf.open(str(pdf)) as input_doc:
+        input_pages = input_doc.page_count
     case = {
         "case_id": "short_3p_selftest",
         "task": "paper_to_ppt",
@@ -553,21 +766,31 @@ def insufficient_case_check(fixtures, out):
         "deck": {"max_pages": 8, "min_evidence_pages": 3, "lang": "zh", "audience": "group_meeting", "ratio": "16:9"},
         "output_contract": common.DEFAULT_CONTRACT,
     }
-    case_path = base / "case.json"
+    case_path = fixture_dir / "case_short_3p.json"
     write_json(case_path, case)
     work = base / "work"
     rc, _, _ = run(case_path, work, None, False)
     result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
     codes = {f.get("code") for f in result.get("failures", [])}
+    actual_pdf_pages = None
+    if (work / "deck.pdf").exists():
+        with pymupdf.open(str(work / "deck.pdf")) as output_doc:
+            actual_pdf_pages = output_doc.page_count
     checks = {
         "returncode_ok": rc == 0,
-        "status_insufficient": result.get("status") == "insufficient_evidence",
-        "coverage_status_set": result.get("coverage_status") == "insufficient_evidence",
-        "insufficient_named": "INSUFFICIENT_EVIDENCE" in codes,
-        "not_ok": result.get("status") != "ok",
+        "status_ok": result.get("status") == "ok",
+        "fixture_pdf_pages_3": input_pages == 3,
+        "page_count_2": result.get("page_count") == 2,
+        "planned_page_count_2": result.get("planned_page_count") == 2,
+        "pdf_page_count_2": result.get("pdf_page_count") == 2,
+        "page_count_source_pptx": result.get("page_count_source") == "pptx",
+        "output_pdf_pages_2": actual_pdf_pages == 2,
+        "coverage_status_limited": result.get("coverage_status") == "limited",
+        "material_limited_named": "MATERIAL_LIMITED" in codes,
+        "material_limit_recorded": any(str(x).startswith("MATERIAL_LIMITED:") for x in (result.get("limits") or [])),
         "preview_present": bool(result.get("preview_ok")),
     }
-    return {"case": "short_3p_insufficient", "checks": checks, "summary": result.get("status"), "stderr": ""}
+    return {"case": "short_3p_material_limited", "checks": checks, "summary": result.get("status"), "stderr": ""}
 
 
 def main():
@@ -614,8 +837,9 @@ def main():
                     "rc": rc,
                     "status": result.get("status"),
                     "pages": pages,
-                    "coverage": result.get("evidence", {}).get("coverage"),
-                    "pdf": bool(result.get("pdf_path")),
+                    "slot_fill_rate": result.get("evidence", {}).get("slot_fill_rate"),
+                    "content_coverage": result.get("evidence", {}).get("content_coverage"),
+                    "pdf": common.is_generated(result.get("pdf_path")),
                     "guard": summary.get("guard"),
                     "snapshot_sha": sha,
                     "seconds": elapsed,
@@ -626,7 +850,7 @@ def main():
         entry["deterministic"] = len(shas) == args.repeat and len(set(shas)) == 1
         entry["passed"] = (
             entry["deterministic"]
-            and all(r["rc"] == 0 and r["guard"] for r in entry["runs"])
+            and all(r["rc"] == 0 and r["guard"] and r["status"] == "ok" for r in entry["runs"])
             and all(r["pages"] > 0 for r in entry["runs"])
         )
         checks.append({"check": "main:%s" % case_id, "ok": entry["passed"]})
@@ -657,8 +881,35 @@ def main():
             expect["expectation"] = "页数上限 4 时页数不超限"
             ok = (result.get("page_count") or 99) <= 4 and result.get("status") in ("ok", "partial")
         else:
-            expect["expectation"] = "加密 PDF 未提供密码时明确失败，不产出假 PPT"
-            ok = result.get("status") == "failed" and "PDF_ENCRYPTED" in codes and summary.get("guard") is True
+            expect["expectation"] = "加密 PDF 未提供密码时明确失败，不产出假 PPT，且契约必填字段非 null"
+            required = (common.load_case(fixtures / "cases" / ("%s.json" % case_id)).get("output_contract") or {}).get("required_fields") or []
+            null_fields = [f for f in required if result.get(f) is None]
+            artifacts = result.get("artifacts") or {}
+            dangling = [k for k, v in artifacts.items() if v is not None and not Path(str(v)).exists()]
+            contract_ok = (
+                result.get("status") == "failed"
+                and not null_fields
+                and result.get("pptx_path") == common.NOT_GENERATED
+                and result.get("pdf_path") == common.NOT_GENERATED
+                and result.get("pdf_page_count") == 0
+                and result.get("page_count") == 0
+                and result.get("page_count_source") == "none"
+                and result.get("pages") == []
+                and not dangling
+                and any(str(x).startswith("no_deck_generated:") for x in (result.get("limits") or []))
+                and not (work / "deck.pptx").exists()
+                and not (work / "deck.pdf").exists()
+            )
+            expect["contract"] = {
+                "required_total": len(required),
+                "null_fields": null_fields,
+                "dangling_artifacts": dangling,
+                "pptx_path": result.get("pptx_path"),
+                "pdf_path": result.get("pdf_path"),
+                "pdf_page_count": result.get("pdf_page_count"),
+                "page_count_source": result.get("page_count_source"),
+            }
+            ok = contract_ok and "PDF_ENCRYPTED" in codes and summary.get("guard") is True
         expect["ok"] = bool(ok)
         checks.append({"check": "edge:%s" % case_id, "ok": bool(ok)})
         report["edge"].append(expect)
@@ -666,7 +917,7 @@ def main():
     report["checks"] = checks
     insuff = insufficient_case_check(fixtures, out)
     report["insufficient_case"] = insuff
-    checks.append({"check": "edge:short_3p_insufficient", "ok": all(insuff["checks"].values())})
+    checks.append({"check": "edge:short_3p_material_limited", "ok": all(insuff["checks"].values())})
     page_check = page_count_checks(fixtures, out)
     checks.append(page_check)
     report["page_count_case"] = page_check

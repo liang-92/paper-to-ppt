@@ -34,12 +34,19 @@ from pptx.util import Emu, Pt
 def build_baseline(case, work, index):
     template = common.resolve(Path(case["_case_dir"]), case["template"])
     prs = Presentation(str(template))
+    deck_build.clear_template_slides(prs)
     max_pages = int(case["deck"]["max_pages"])
-    source = ""
-    for sec in index["sections"]:
-        if len(sec["text"]) > len(source):
-            source = sec["text"]
-    sents = common.split_sentences(source) or ["（未解析到正文）"]
+    abstract = [sec for sec in index.get("sections", []) if any(k in (sec.get("title") or "").lower() for k in ("摘要", "abstract"))]
+    if abstract:
+        source = max(abstract, key=lambda s: len(s.get("text", ""))).get("text", "")
+        source_kind = "abstract"
+    else:
+        source = ""
+        for sec in index.get("sections", []):
+            if len(sec.get("text", "")) > len(source):
+                source = sec.get("text", "")
+        source_kind = "longest_section"
+    sents = common.split_sentences(source) or ["（未解析到摘要正文）"]
     chunk = 6
     groups = [sents[i : i + chunk] for i in range(0, len(sents), chunk)][:max_pages]
 
@@ -62,7 +69,7 @@ def build_baseline(case, work, index):
             for p in body.text_frame.paragraphs:
                 for r in p.runs:
                     r.font.size = Pt(20)
-        # 占位图
+        # naive 基线：没有真正的图表提取，只放灰色占位块
         box = slide.shapes.add_shape(1, Emu(int(60 * 12700)), Emu(int((slide_h - 120) * 12700)), Emu(int(160 * 12700)), Emu(int(70 * 12700)))
         box.fill.solid()
         box.fill.fore_color.rgb = RGBColor(0xD9, 0xD9, 0xD9)
@@ -71,7 +78,7 @@ def build_baseline(case, work, index):
         box.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
     out = work / "baseline.pptx"
     prs.save(str(out))
-    return out
+    return out, {"source_kind": source_kind, "sentences": len(sents), "chunk_sentences": chunk, "planned_groups": len(groups), "template_slides_cleared": True}
 
 
 def numbers_in_texts(texts, allowed):
@@ -98,9 +105,32 @@ def main():
     emap = common.read_json(work / "evidence_map.json")
     fit = common.read_json(work / "fit_report.json")
 
-    baseline_path = build_baseline(case, work, index)
+    baseline_path, baseline_meta = build_baseline(case, work, index)
     base_snapshot = deck_build.snapshot_deck(baseline_path)
     base_fits = fit_check.measure_snapshot(base_snapshot)
+    skill_snapshot_path = work / "deck_snapshot.json"
+    skill_snapshot = common.read_json(skill_snapshot_path) if skill_snapshot_path.exists() else deck_build.snapshot_deck(work / "deck.pptx")
+    raw_output = {
+        "baseline": {
+            "pptx": str(baseline_path),
+            "meta": baseline_meta,
+            "snapshot": base_snapshot,
+            "pages_text": [
+                " ".join(t for sh in page["shapes"] for t in (sh.get("text") or []))
+                for page in base_snapshot["pages"]
+            ],
+        },
+        "skill": {
+            "pptx": str(work / "deck.pptx"),
+            "snapshot_path": str(skill_snapshot_path),
+            "snapshot_sha256": skill_snapshot.get("sha256"),
+            "pages_text": [
+                " ".join(t for sh in page["shapes"] for t in (sh.get("text") or []))
+                for page in skill_snapshot.get("pages", [])
+            ],
+        },
+    }
+    write_json(work / "baseline_raw.json", raw_output)
 
     paper_text = " ".join(sec["text"] for sec in index["sections"]) + " " + " ".join(f.get("caption", "") for f in index["figures"])
     allowed_paper = set(common.number_keys(paper_text))
@@ -167,6 +197,8 @@ def main():
             "pptx": str(baseline_path),
             "pptx_sha256": sha256_file(baseline_path),
             "snapshot_sha256": base_snapshot["sha256"],
+            "raw_json": str(work / "baseline_raw.json"),
+            "meta": baseline_meta,
             "overflow_pages": sorted(base_overflow),
             "pages": len(base_snapshot["pages"]),
         },
@@ -174,6 +206,7 @@ def main():
             "pptx": str(work / "deck.pptx"),
             "pptx_sha256": sha256_file(work / "deck.pptx") if (work / "deck.pptx").exists() else None,
             "snapshot_sha256": fit["summary"]["snapshot_sha256"],
+            "raw_json": str(work / "baseline_raw.json"),
             "overflow_pages": fit["summary"]["overflow_pages"],
             "pages": len(plan["pages"]),
         },
