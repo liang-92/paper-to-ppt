@@ -1,5 +1,5 @@
 {
-  "case_id": "evidence_v0.7.9",
+  "case_id": "evidence_v0.7.10",
   "main_case": {
     "status": "ok",
     "page_count": 8,
@@ -262,6 +262,508 @@
   "selftest": {
     "passed": 32,
     "failed": 0,
-    "determinism": true
+    "determinism": true,
+    "elapsed_seconds": 211.6,
+    "entry": "selftest/run_selftest.py --section core --workers 4"
+  },
+  "boundary_suite": {
+    "passed": 8,
+    "failed": 0,
+    "determinism": true,
+    "repeat": 3,
+    "elapsed_seconds": 127.1,
+    "entry": "selftest/run_selftest.py --section boundary --workers 4",
+    "cases": [
+      {
+        "case_id": "boundary_4x3",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "ok",
+            "pages": 6,
+            "pdf_page_count": 6,
+            "pdf_actual_pages": 6,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 24.9
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "ok",
+            "pages": 6,
+            "pdf_page_count": 6,
+            "pdf_actual_pages": 6,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 24.4
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "ok",
+            "pages": 6,
+            "pdf_page_count": 6,
+            "pdf_actual_pages": 6,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 22.8
+          }
+        ]
+      },
+      {
+        "case_id": "boundary_english",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "ok",
+            "pages": 6,
+            "pdf_page_count": 6,
+            "pdf_actual_pages": 6,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 20.4
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "ok",
+            "pages": 6,
+            "pdf_page_count": 6,
+            "pdf_actual_pages": 6,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 20.4
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "ok",
+            "pages": 6,
+            "pdf_page_count": 6,
+            "pdf_actual_pages": 6,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 21.3
+          }
+        ]
+      },
+      {
+        "case_id": "boundary_two_column",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "ok",
+            "pages": 3,
+            "pdf_page_count": 3,
+            "pdf_actual_pages": 3,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 19.5
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "ok",
+            "pages": 3,
+            "pdf_page_count": 3,
+            "pdf_actual_pages": 3,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 19.2
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "ok",
+            "pages": 3,
+            "pdf_page_count": 3,
+            "pdf_actual_pages": 3,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 19.1
+          }
+        ]
+      },
+      {
+        "case_id": "boundary_tables_unsupported",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "partial",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [
+              "TABLE_UNSUPPORTED",
+              "TABLE_UNSUPPORTED",
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 21.9
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "partial",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [
+              "TABLE_UNSUPPORTED",
+              "TABLE_UNSUPPORTED",
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 21.9
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "partial",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [
+              "TABLE_UNSUPPORTED",
+              "TABLE_UNSUPPORTED",
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 20.1
+          }
+        ]
+      },
+      {
+        "case_id": "boundary_long_bullet",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "ok",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 20.7
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "ok",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 22.6
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "ok",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [],
+            "guard": true,
+            "elapsed_seconds": 22.3
+          }
+        ]
+      },
+      {
+        "case_id": "neg_table_caption_cross_page",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "partial",
+            "pages": 4,
+            "pdf_page_count": 4,
+            "pdf_actual_pages": 4,
+            "failures": [
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 19.8
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "partial",
+            "pages": 4,
+            "pdf_page_count": 4,
+            "pdf_actual_pages": 4,
+            "failures": [
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 19.1
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "partial",
+            "pages": 4,
+            "pdf_page_count": 4,
+            "pdf_actual_pages": 4,
+            "failures": [
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 19.9
+          }
+        ]
+      },
+      {
+        "case_id": "neg_table_image_only",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "partial",
+            "pages": 4,
+            "pdf_page_count": 4,
+            "pdf_actual_pages": 4,
+            "failures": [
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 19.5
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "partial",
+            "pages": 4,
+            "pdf_page_count": 4,
+            "pdf_actual_pages": 4,
+            "failures": [
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 19.5
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "partial",
+            "pages": 4,
+            "pdf_page_count": 4,
+            "pdf_actual_pages": 4,
+            "failures": [
+              "TABLE_UNSUPPORTED"
+            ],
+            "guard": true,
+            "elapsed_seconds": 21.4
+          }
+        ]
+      },
+      {
+        "case_id": "neg_table_ref_missing",
+        "ok": true,
+        "deterministic": true,
+        "runs": [
+          {
+            "run": 1,
+            "rc": 0,
+            "status": "partial",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [
+              "TABLE_REF_UNRESOLVED",
+              "SOURCE_TRACE_INCOMPLETE"
+            ],
+            "guard": true,
+            "elapsed_seconds": 20.2
+          },
+          {
+            "run": 2,
+            "rc": 0,
+            "status": "partial",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [
+              "TABLE_REF_UNRESOLVED",
+              "SOURCE_TRACE_INCOMPLETE"
+            ],
+            "guard": true,
+            "elapsed_seconds": 19.7
+          },
+          {
+            "run": 3,
+            "rc": 0,
+            "status": "partial",
+            "pages": 5,
+            "pdf_page_count": 5,
+            "pdf_actual_pages": 5,
+            "failures": [
+              "TABLE_REF_UNRESOLVED",
+              "SOURCE_TRACE_INCOMPLETE"
+            ],
+            "guard": true,
+            "elapsed_seconds": 19.2
+          }
+        ]
+      }
+    ]
+  },
+  "independent_assertions": {
+    "entry": "selftest/independent_assertions.py",
+    "passed": 19,
+    "failed": 0,
+    "elapsed_seconds": 27.67,
+    "assertions": [
+      {
+        "id": "case_exp_12p:current_run_paths",
+        "pass": true,
+        "category": "current_run_paths"
+      },
+      {
+        "id": "case_exp_12p:evidence_map_coverage",
+        "pass": true,
+        "category": "evidence_map_coverage"
+      },
+      {
+        "id": "case_exp_12p:number_figure_consistency",
+        "pass": true,
+        "category": "number_figure_consistency"
+      },
+      {
+        "id": "case_exp_12p:notes_not_copy_body",
+        "pass": true,
+        "category": "notes_not_copy_body"
+      },
+      {
+        "id": "boundary_4x3:current_run_paths",
+        "pass": true,
+        "category": "current_run_paths"
+      },
+      {
+        "id": "boundary_4x3:evidence_map_coverage",
+        "pass": true,
+        "category": "evidence_map_coverage"
+      },
+      {
+        "id": "boundary_4x3:number_figure_consistency",
+        "pass": true,
+        "category": "number_figure_consistency"
+      },
+      {
+        "id": "boundary_4x3:notes_not_copy_body",
+        "pass": true,
+        "category": "notes_not_copy_body"
+      },
+      {
+        "id": "boundary_english:current_run_paths",
+        "pass": true,
+        "category": "current_run_paths"
+      },
+      {
+        "id": "boundary_english:evidence_map_coverage",
+        "pass": true,
+        "category": "evidence_map_coverage"
+      },
+      {
+        "id": "boundary_english:number_figure_consistency",
+        "pass": true,
+        "category": "number_figure_consistency"
+      },
+      {
+        "id": "boundary_english:notes_not_copy_body",
+        "pass": true,
+        "category": "notes_not_copy_body"
+      },
+      {
+        "id": "boundary_long_bullet:current_run_paths",
+        "pass": true,
+        "category": "current_run_paths"
+      },
+      {
+        "id": "boundary_long_bullet:evidence_map_coverage",
+        "pass": true,
+        "category": "evidence_map_coverage"
+      },
+      {
+        "id": "boundary_long_bullet:number_figure_consistency",
+        "pass": true,
+        "category": "number_figure_consistency"
+      },
+      {
+        "id": "boundary_long_bullet:notes_not_copy_body",
+        "pass": true,
+        "category": "notes_not_copy_body"
+      },
+      {
+        "id": "boundary_4x3:slide_ratio_and_anchors",
+        "pass": true,
+        "category": "boundary_contract"
+      },
+      {
+        "id": "boundary_english:english_only_no_cjk",
+        "pass": true,
+        "category": "boundary_contract"
+      },
+      {
+        "id": "boundary_long_bullet:bullet_split_keeps_tokens",
+        "pass": true,
+        "category": "boundary_contract"
+      }
+    ]
+  },
+  "evidence_index": {
+    "version": "v0.7.10",
+    "package_internal": true,
+    "note": "不引用包外 evidence 目录；所有证据由包内入口在当前 --out 运行目录生成，以下为当前脚本 SHA256。",
+    "commands": [
+      "python selftest/make_fixtures.py --out selftest/_fixtures",
+      "python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/selftest --section core --workers 4",
+      "python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/boundary --section boundary --workers 4",
+      "python selftest/independent_assertions.py --fixtures selftest/_fixtures --out selftest/_run/independent",
+      "python scripts/compliance_check.py --root . --exclude selftest/_fixtures --exclude selftest/_run --exclude examples/_fixtures --exclude examples/_run"
+    ],
+    "outputs": [
+      "test_report.json",
+      "boundary_report.json",
+      "independent_assertions.json",
+      "compliance.json"
+    ],
+    "key_file_sha256": {
+      "SKILL.md": "ec4ed994c9c7ebc459f66b29e4b005c6ca50fddc459f4f527ed814ecdbd1b8a1",
+      "scripts/paper_index.py": "2f1c8a46592685aa9fc5f3644e923e3f722fa01798c1fcaf371992d4ea1eb9b7",
+      "scripts/page_plan.py": "faea99f84e557cab31600ba2b4c34ef047e6c11702f2c6f4622fac0f7ef3ae70",
+      "scripts/deck_build.py": "aa9ef5550f7eba908752fe0d972cc227436e7b9dc61a9c4d7ee59af4e60436e1",
+      "scripts/make_result.py": "bb73cd78cb5c18e12dcd21eec914d1dd7ab6665408f4ce61bb40e8845cf72874",
+      "scripts/table_check.py": "1f97493429fb15784e8f2876a1c49d2e06511338e3a09b070edf3638d06fe134",
+      "scripts/source_trace.py": "e28417e89441c8063861d8506558b486796446f131ea08a4a133e443336944d1",
+      "scripts/fit_check.py": "6e93b587f7ec5585a1bd11c0ca09bff1b5c3a6287fb31a9b45472ed334304f7d",
+      "selftest/make_fixtures.py": "4fe5d40f623e45d66294080a62d422c5b8790aa72c5eca8a40212f4b7d3262bf",
+      "selftest/run_selftest.py": "d65b1460c058b0eb47cbca9088ecc2b5acbc937778f999460f2caf616b37ce8e",
+      "selftest/independent_assertions.py": "f0678c075318c5c154cd0015e9e62723bd28cdf02574855160be5a61ac7ecd69"
+    },
+    "superseded_versions": [
+      "v0.7.9"
+    ]
   }
 }

@@ -103,15 +103,23 @@ def compress_quote(text, limit):
     if not kept:
         return text, []
 
+    if not deleted:
+        # 没有删除任何小句：无需压缩，保留原句（长要点交给 deck_build 用 BULLET_SPLIT 拆条）
+        return text, []
     out = ""
     prev = None
     for idx, clause in kept:
-        if prev is not None and idx != prev + 1:
-            out += "…"
+        if prev is not None:
+            if idx != prev + 1:
+                out += "…"
+            elif re.search(r"[,;:]$", out) and re.match(r"^[A-Za-z0-9]", clause):
+                out += " "
         out += clause
         prev = idx
     out = out.rstrip("，；、,; ")
-    if not out.endswith(("。", "！", "？", "%")):
+    if not out.endswith(("。", "！", "？", "%", ".", "!", "?")):
+        out += "…"
+    elif deleted and not out.endswith("…"):
         out += "…"
     return out, deleted
 
@@ -295,6 +303,9 @@ def paraphrase_summary(sent, limit=BULLET_MAX_CHARS):
     src_tokens = [norm_space(m.group(0)) for m in _NUM_UNIT_RE.finditer(src)]
     q_tokens = [norm_space(m.group(0)) for m in _NUM_UNIT_RE.finditer(q or "")]
     token_bad = any(t not in q_tokens for t in src_tokens)
+    if q and not token_bad and not deleted and len(src) <= 140:
+        # 全部小句都含数字/方向词/限定语，压缩不能删任何小句：保留完整要点，交由 deck_build 用 BULLET_SPLIT 拆条，禁止截断丢字
+        return src
     if not q or q == src or len(q) > limit or token_bad:
         spans = _token_spans(src)
         cut = max(4, limit - 1)
@@ -788,6 +799,8 @@ def build_plan(index, case, conflicts=None):
             }
         )
     for tab in index["tables"]:
+        if tab.get("kind") == "table_unsupported":
+            continue  # 退化表只保留题注/失败码，不当成可展示原生表格的证据页
         ev_items.append(
             {
                 "kind": "tab",
@@ -813,7 +826,7 @@ def build_plan(index, case, conflicts=None):
             "role": "cover",
             "layout": "title_slide",
             "title": title,
-            "claim": "论文主线：%s" % trim_clause(title, CLAIM_MAX_CHARS),
+            "claim": ("Main thread: %s" if str((case.get("deck") or {}).get("lang", "zh")).lower().startswith("en") else "论文主线：%s") % trim_clause(title, CLAIM_MAX_CHARS),
             "bullets": [trim_clause(case.get("venue", "组会汇报"), 30)],
             "figure": None,
             "anchor_ids": [cover_anchor] if cover_anchor else [],
@@ -911,7 +924,11 @@ def build_plan(index, case, conflicts=None):
             "index": len(pages) + 1,
             "role": "evidence",
             "layout": "picture_content" if item.get("asset") else "title_content",
-            "title": ("图 %s " % item["number"] if item["kind"] == "fig" else "表 %s " % item["number"]) + trim_clause(caption, 26),
+            "title": (
+                (("Fig. %s " if str((case.get("deck") or {}).get("lang", "zh")).lower().startswith("en") else "图 %s ") % item["number"])
+                if item["kind"] == "fig" else
+                (("Table %s " if str((case.get("deck") or {}).get("lang", "zh")).lower().startswith("en") else "表 %s ") % item["number"])
+            ) + trim_clause(caption, 26),
             "claim": claim,
             "bullets": bullets,
             "figure": {"anchor_id": item["id"], "asset": item.get("asset"), "number": item["number"], "kind": item["kind"], "caption": item["caption"], "page": item.get("page")},
@@ -1167,24 +1184,31 @@ def cap_notes(notes, limit):
     return out
 
 
-def make_notes(pages, index):
+def make_notes(pages, index, lang="zh"):
     notes = {}
+    en = str(lang or "zh").lower().startswith("en")
     for pos, page in enumerate(pages):
         prev_label = ROLE_LABEL.get(pages[pos - 1]["role"], "上一页") if pos else "开场"
         label = ROLE_LABEL.get(page["role"], "本页")
         anchor_ids = page.get("anchor_ids") or []
         anchor = index["anchors"].get(anchor_ids[0], {}) if anchor_ids else {}
         anchor_page = anchor.get("page")
-        transition = "从%s切到%s：先用一句话交代换页理由，再指向页面上的标题。" % (prev_label, label)
-        emphasis = "强调本页只有一条主张；%s。" % ("证据落在第%s页" % anchor_page if anchor_page else "证据来自论文正文")
-        quote = ""
-        if anchor.get("text"):
-            for sent in split_sentences(anchor["text"]):
-                cand = trim_clause(sent, 44)
-                if len(cand) >= 12 and overlap_pairs(cand, " ".join(page["bullets"]) + " " + page.get("title", "")) == 0:
-                    quote = cand
-                    break
-        backup = ("被追问时补：%s。" % quote) if quote else "被追问时补：回到论文第%s页核对原始数据。" % (anchor_page or "?")
+        if en:
+            transition = "Transition to this slide: state the single point before details."
+            emphasis = "Emphasize one claim; evidence is on paper page %s." % (anchor_page or "?")
+            backup = "Backup: return to paper page %s for raw values." % (anchor_page or "?")
+            quote = ""
+        else:
+            transition = "从%s切到%s：先用一句话交代换页理由，再指向页面上的标题。" % (prev_label, label)
+            emphasis = "强调本页只有一条主张；%s。" % ("证据落在第%s页" % anchor_page if anchor_page else "证据来自论文正文")
+            quote = ""
+            if anchor.get("text"):
+                for sent in split_sentences(anchor["text"]):
+                    cand = trim_clause(sent, 44)
+                    if len(cand) >= 12 and overlap_pairs(cand, " ".join(page["bullets"]) + " " + page.get("title", "")) == 0:
+                        quote = cand
+                        break
+            backup = ("被追问时补：%s。" % quote) if quote else "被追问时补：回到论文第%s页核对原始数据。" % (anchor_page or "?")
 
         page_text = " ".join([page.get("title", ""), page.get("claim", "")] + page.get("bullets", []))
         parts = {"transition": transition, "emphasis": emphasis, "backup": backup}
@@ -1314,7 +1338,7 @@ def main():
     pages, budget, merge_map = build_plan(index, case, conflicts)
     pages = finalize_pages(index, case, pages)
     merge_map["final_page_count"] = len(pages)
-    notes = make_notes(pages, index)
+    notes = make_notes(pages, index, (case.get("deck") or {}).get("lang", "zh"))
     notes_limit = common.notes_char_limit(case["deck"], len(pages))
     if notes_limit is not None:
         notes = {pid: cap_notes(parts, notes_limit) for pid, parts in notes.items()}

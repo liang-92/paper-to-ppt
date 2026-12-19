@@ -5,7 +5,7 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 
 # paper-to-ppt
 
-包体：v0.7.9，50 个文本文件；合规字节以 `scripts/compliance_check.py` 实测为准。长说明见 `USAGE.md`、`LIMITS.md` 与 `references/`。
+包体：v0.7.10，50 个文本文件；合规字节以 `scripts/compliance_check.py` 实测为准。长说明见 `USAGE.md`、`LIMITS.md` 与 `references/`。
 
 ## 适用与输入
 
@@ -25,7 +25,7 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 5. 导出：`python scripts/pdf_export.py --pptx work/deck.pptx --pdf work/deck.pdf --report work/pdf_report.json`
    渲染链 `office-renderer → soffice → PowerPoint COM`；全缺返回 3，记 `NO_RENDERER`、`pdf_path="not_generated"`、`pdf_page_count=0`。`renderer_is_stub=true` 不算真实渲染证明。
 6. 核对：`fit_check.py`、`pdf_overflow.py`、`table_check.py`、`source_trace.py`。
-   表格溢出记 `TABLE_OVERFLOW`，`tab:`/`fig:` 缺真实产物记 `TABLE_MISSING`/`FIGURE_MISSING`，数字不可追溯记 `NUMBER_UNTRACEABLE`，来源链不完整记 `SOURCE_TRACE_INCOMPLETE`；这些与 `NO_SECTION`、`POINT_COVERAGE_LOW`、`TABLE_UNSUPPORTED`、目标页数失配均为阻断项：有有效稿时顶层 `partial`，无有效稿 `failed`。
+   表格溢出记 `TABLE_OVERFLOW`，`tab:`/`fig:` 缺真实产物记 `TABLE_MISSING`/`FIGURE_MISSING`，`tab:N` 正文引用缺对应表题记 `TABLE_REF_UNRESOLVED`，数字不可追溯记 `NUMBER_UNTRACEABLE`，来源链不完整记 `SOURCE_TRACE_INCOMPLETE`；这些与 `NO_SECTION`、`POINT_COVERAGE_LOW`、`TABLE_UNSUPPORTED`、目标页数失配均为阻断项：有有效稿时顶层 `partial`，无有效稿 `failed`。
 7. 出结果：`make_result.py` 后 `contract_guard.py` 返回 0 才交付；一键 `python scripts/run_pipeline.py --case case.json --work work`。
 
 ## 状态与覆盖口径
@@ -44,4 +44,4 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 
 主产物：`deck.pptx`、`deck.pdf`、`paper_index.json`、`page_plan.json`、`evidence_map.json`、`import_report.json`、`result.json`；`result.json` 含 `status_detail`、`failures`、`limits`、`pages`、`source_trace`、`notes_audit`、`template_audit`、`figure_ref_audit`、`coverage_semantics`。
 
-自查顺序：`contract_guard.py` 返回 0；`fit_report.json`、`pdf_overflow.json`、`table_check.json` 无溢出/缺表；抽查 ≥5 页把 `claim`/`quote` 对回论文页码并核 `deleted_spans` 未删数字；确认 `narrative.clarity_pass`、`notes_audit.pass`、`page_anchor_summary.page_anchor_pass`、`figure_ref_audit.numbering_ok`；跑 `selftest/run_selftest.py` 及 `starting_deck_test.py`、`time_test.py` 全绿。基线对照用 `baseline_compare.py`。
+自查顺序：`contract_guard.py` 返回 0；`fit_report.json`、`pdf_overflow.json`、`table_check.json` 无溢出/缺表；抽查 ≥5 页把 `claim`/`quote` 对回论文页码并核 `deleted_spans` 未删数字；确认 `narrative.clarity_pass`、`notes_audit.pass`、`page_anchor_summary.page_anchor_pass`、`figure_ref_audit.numbering_ok`；跑 `selftest/run_selftest.py --section core --workers 4` 与 `--section boundary --workers 4`（8 类边界×3 次，报告 `boundary_report.json`）及 `selftest/independent_assertions.py`（不 import 生成器，输出 `independent_assertions.json`），均写入运行 `--out` 目录；`starting_deck_test.py`、`time_test.py` 全绿。基线对照用 `baseline_compare.py`。

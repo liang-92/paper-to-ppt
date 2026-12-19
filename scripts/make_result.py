@@ -623,6 +623,8 @@ def build_result(case, work):
 
     failures = []
     for f in index.get("failures", []):
+        if isinstance(f, dict) and f.get("code") == "TABLE_UNSUPPORTED":
+            continue  # 统一由下方 tables 循环按表输出一条带 reasons 的失败记录
         failures.append(f)
     if renderer_is_stub:
         failures.append({"code": "RENDERER_STUB_UNVERIFIED", "detail": "所选渲染器是 fake_office_renderer 桩，不能作为真实渲染证明"})
@@ -756,6 +758,7 @@ def build_result(case, work):
                     "detail": "表 %s（第%s页）结构不受支持：%s；未生成原生表格，保留题注与原文锚点" % (
                         tab.get("number"), tab.get("page"), reasons,
                     ),
+                    "reasons": list(tab.get("unsupported_reasons") or []),
                 }
             )
     target_pages = (plan.get("deck") or {}).get("target_pages") or (case.get("deck") or {}).get("target_pages")
@@ -800,7 +803,7 @@ def build_result(case, work):
     # PDF 实际页数与 PPTX 不一致只记录偏差（渲染器/测试夹具注入），不改变主状态；
     # target_pages 明确要求时的目标页数失配、图表锚点未解析、无文字层等才阻断。
     blocking_codes = hard_fail_codes | {
-        "PAGE_COUNT_TARGET_MISMATCH", "TABLE_MISSING", "TABLE_UNSUPPORTED", "FIGURE_MISSING",
+        "PAGE_COUNT_TARGET_MISMATCH", "TABLE_MISSING", "TABLE_UNSUPPORTED", "TABLE_REF_UNRESOLVED", "FIGURE_MISSING",
         "TEXT_OVERFLOW", "TEXT_OVERFLOW_REAL", "SOURCE_TRACE_INCOMPLETE",
         "NOTES_SOURCE_MISMATCH", "COVERAGE_SEMANTICS_CONFLICT",
         "NO_SECTION", "POINT_COVERAGE_LOW", "RENDERER_STUB_UNVERIFIED",
@@ -812,7 +815,8 @@ def build_result(case, work):
     hard_fail = any(c in hard_fail_codes for c in failure_codes)
     # failures 与 limits 同源：所有阻断码必须能在 limits 找到对应记录，避免 status/failures/limits 互相矛盾。
     for code in failure_codes:
-        if code in ("NO_SECTION", "POINT_COVERAGE_LOW", "TABLE_MISSING", "TABLE_UNSUPPORTED") and code not in limits:
+        if (code in ("NO_SECTION", "POINT_COVERAGE_LOW", "TABLE_MISSING", "TABLE_UNSUPPORTED", "TABLE_REF_UNRESOLVED")
+                or str(code).startswith("TABLE_")) and code not in limits:
             limits.append(code)
     if pc_evaluable and pc_value is not None and pc_value < POINT_COVERAGE_MIN:
         tag = "POINT_COVERAGE_LOW:%s<%s" % (pc_value, POINT_COVERAGE_MIN)

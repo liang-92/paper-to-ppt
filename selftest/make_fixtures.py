@@ -336,10 +336,10 @@ def paper_theory(path):
     b.save()
 
 
-def build_template(path, font="Microsoft YaHei", strip_body=False):
+def build_template(path, font="Microsoft YaHei", strip_body=False, width=13.333, height=7.5):
     prs = Presentation()
-    prs.slide_width = Inches(13.333)
-    prs.slide_height = Inches(7.5)
+    prs.slide_width = Inches(width)
+    prs.slide_height = Inches(height)
     if strip_body:
         for layout in prs.slide_layouts:
             for shape in list(layout.shapes):
@@ -406,6 +406,425 @@ def make_case(paper, template, case_id, deck, out_dir, extra=None):
     return path
 
 
+def _custom_rows(b, caption, rows, col_xs, row_h=16):
+    """按给定列起点放置自定义文本行；None 表示缺格（模拟合并单元格/跨页续行）。"""
+    if caption:
+        rect = pymupdf.Rect(MARGIN, b.y, W - MARGIN, H - MARGIN)
+        used = rect.height - b.page.insert_textbox(rect, caption, fontname="china-ss", fontsize=8.5)
+        b.y += used + 4
+    top = b.y
+    for r, row in enumerate(rows):
+        y = top + r * row_h + 11
+        for c, cell in enumerate(row):
+            if cell is None:
+                continue
+            b.page.insert_text((MARGIN + col_xs[c], y), str(cell), fontname="china-ss", fontsize=8)
+    b.y = top + len(rows) * row_h + 12
+
+
+def _image_table_png():
+    """用临时 PDF 渲染一张带网格和文字的位图，作为纯图片表格（无文字层）。"""
+    tmp = pymupdf.open()
+    page = tmp.new_page(width=420, height=150)
+    page.insert_text((8, 18), "Sample    Dose    Removal    Stability", fontname="helv", fontsize=10)
+    xs = [8, 110, 190, 300, 410]
+    ys = [8, 48, 88, 128]
+    for y in ys:
+        page.draw_line((xs[0], y), (xs[-1], y), color=(0.2, 0.2, 0.2), width=1)
+    for x in xs:
+        page.draw_line((x, ys[0]), (x, ys[-1]), color=(0.2, 0.2, 0.2), width=1)
+    rows = [("A", "0.63 g/L", "96.4%", "3 cycles"), ("B", "0.71 g/L", "91.8%", "4 cycles")]
+    for i, row in enumerate(rows):
+        y = 64 + i * 40
+        for x, val in zip(xs[:-1], row):
+            page.insert_text((x + 6, y), val, fontname="helv", fontsize=9)
+    pix = page.get_pixmap(dpi=160)
+    png = pix.tobytes("png")
+    tmp.close()
+    return png
+
+
+def paper_boundary_4x3(path):
+    b = Builder(path)
+    b.title("4:3 模板适配与公式位图锚点验证论文")
+    b.author("示例作者（某某大学 示例学院）")
+    b.heading("摘要")
+    b.para(
+        "本文构建一个用于验证 4:3 模板适配、公式位图锚点和逐页证据覆盖的合成案例。"
+        "实验在 0.63 g/L 投加量下处理 12.450 min，去除率达到 96.4%；循环 3 次后保持 92.3%。"
+        "公式以位图形式给出，用于核对公式图片锚点与裁剪资产，同时记录幻灯片画布宽高比例与内容框安全边距，确保公式位图按原始比例裁剪并保留完整编号，并记录 4:3 画布尺寸、占位符边界与公式位图编号，用于逐页核对图片比例与文本溢出。"
+    )
+    b.heading("1 方法")
+    b.para(
+        "将 4:3 幻灯片模板作为唯一版式来源，保持标题、正文、页脚和页码区域不越界。"
+        "实验设置三个条件：投加量 0.5 g/L、0.63 g/L 和 0.8 g/L，每个条件平行 3 次，记录去除率与相对标准偏差，"
+        "并记录每次平行实验的去除率、循环稳定性与相对标准偏差，所有小数和单位在幻灯片中逐字保留，标题、正文与页脚区域均保持在模板安全边距内，同时记录 0.63 g/L 条件下的循环次数与测量误差，供后续页面生成时核对。"
+    )
+    b.eq_image("k = A exp(-Ea / RT)", 1)
+    b.heading("2 结果")
+    b.para(
+        "结果显示投加量为 0.63 g/L 时去除率最高，达到 96.4%，比 0.5 g/L 条件提高 12.8 个百分点。"
+        "循环使用 3 次后去除率仍为 92.3%，说明材料具有可重复使用性，"
+        "结果页同时挂载公式位图、柱状图与表格三类证据，逐页核对锚点覆盖、图片比例与文本溢出，表格单元格不越出内容框且数据与正文一致，所有数值均与论文原文逐字一致，并在页面来源与备注中保留对应锚点。"
+    )
+    b.fig("图1 不同投加量下的去除率", [71, 83, 96, 94], ["0.3", "0.5", "0.63", "0.8"])
+    b.table(
+        "表1 不同投加量下的去除率与稳定性",
+        [
+            ["投加量 (g/L)", "去除率 (%)", "循环 3 次后 (%)"],
+            ["0.5", "83.6", "80.2"],
+            ["0.63", "96.4", "92.3"],
+            ["0.8", "94.1", "89.7"],
+        ],
+    )
+    b.new_page()
+    b.heading("3 结论")
+    b.para(
+        "4:3 模板下正文与图表均未溢出；公式位图锚点与表格锚点完整，可作为 4:3 边界回归案例，"
+        "在 4:3 画布中标题、正文、页脚与页码区域均保持安全边距，公式位图按原始宽高比裁剪，表格与正文数字能够逐项回查，"
+        "页面文本、公式位图与表格锚点均通过逐页核对，且不存在文本溢出或图片变形，并确认 4:3 画布中所有占位符、图表与页脚边界均在安全范围内，文本行距与图片比例保持一致且逐行可读，页面标题、正文、图表与页脚保持一致的视觉层级与留白比例。"
+    )
+    b.save()
+
+
+def paper_english(path):
+    b = Builder(path)
+    b.title("English Paper Deck Boundary Verification")
+    b.author("Alice Example, Bob Example (Example University)")
+    b.heading("Abstract")
+    b.para(
+        "This synthetic English paper verifies that an English manuscript can be converted to a slide deck without Chinese filler labels. "
+        "In the experiment, the removal efficiency reached 96.4% at a dose of 0.63 g/L after 12.450 min, and stayed at 92.3% after 3 cycles. "
+        "The goal is to keep numeric tokens verbatim and evidence anchors traceable."
+    )
+    b.heading("1 Introduction")
+    b.para(
+        "English manuscripts often use long noun phrases and numeric ranges. The conversion pipeline must preserve all reported values, "
+        "tables, figures and section order while rendering an English footer, role labels and speaker notes."
+    )
+    b.heading("2 Methods")
+    b.para(
+        "We prepared three samples with doses of 0.5 g/L, 0.63 g/L and 0.8 g/L. Each condition was measured in triplicate. "
+        "The reaction time was 12.450 min and the temperature was kept at 25 degrees Celsius."
+    )
+    b.fig("Figure 1 Removal efficiency across three doses", [71, 83, 96, 94], ["0.3", "0.5", "0.63", "0.8"])
+    b.new_page()
+    b.heading("3 Results")
+    b.para(
+        "The highest removal efficiency was 96.4% at 0.63 g/L, which is 12.8 percentage points higher than the 83.6% value at 0.5 g/L. "
+        "After 3 cycles the efficiency remained 92.3%, showing stable performance."
+    )
+    b.table(
+        "Table 1 Removal efficiency and stability",
+        [
+            ["Dose (g/L)", "Removal (%)", "After 3 cycles (%)"],
+            ["0.5", "83.6", "80.2"],
+            ["0.63", "96.4", "92.3"],
+            ["0.8", "94.1", "89.7"],
+        ],
+    )
+    b.heading("4 Conclusion")
+    b.para("The English paper boundary case preserves numeric values and produces an English-only deck body with traceable anchors.")
+    b.save()
+
+
+def paper_two_column(path):
+    doc = pymupdf.open()
+    page = doc.new_page(width=W, height=H)
+    page.insert_textbox(pymupdf.Rect(MARGIN, 44, W - MARGIN, 72),
+                        "双栏论文栏块排序验证论文", fontname="china-ss", fontsize=17, align=1)
+    page.insert_textbox(pymupdf.Rect(MARGIN, 74, W - MARGIN, 96),
+                        "示例作者（某某大学）", fontname="china-ss", fontsize=9.5, align=1)
+    page.insert_text((MARGIN, 122), "摘要", fontname="china-ss", fontsize=14)
+    left_lines = [
+        "LEFTCOL_START 验证双栏顺序。",
+        "左栏背景：膜分离受浓差极化影响。",
+        "操作压力 0.35 MPa，温度 25.0 ℃。",
+        "左栏说明实验设置与取样时间。",
+        "每组平行取样 3 次并给出标准差。",
+        "左栏报告关键指标与对照结果。",
+        "通量 18.6 L/(m²·h)，截留率 96.4%。",
+        "左栏讨论孔径分布与污染层厚度。",
+        "污染层 42.5 μm，接触角 63.2°。",
+        "左栏总结双栏阅读的一级顺序。",
+        "先读左栏全部内容再读右栏。",
+        "左栏压力 0.42 MPa 通量 17.4 L/(m²·h)。",
+        "左栏每个样品独立测量原始读数。",
+        "左栏小数与单位逐字保留。",
+        "左栏通量 18.1 与 17.2 L/(m²·h)。",
+        "左栏三次运行结果一致。",
+        "左栏先读完整再转右栏。",
+        "左栏核对 0.63 g/L 与 12.450 min。",
+        "LEFTCOL_END 左栏内容结束。",
+    ]
+    right_lines = [
+        "RIGHTCOL_START 右栏首段。",
+        "右栏比较不同清洗剂恢复率。",
+        "柠檬酸清洗恢复率 88.7%。",
+        "次氯酸钠清洗恢复率 92.1%。",
+        "右栏说明污染机理与可逆性。",
+        "可逆污染 71.4%，不可逆 28.6%。",
+        "右栏给出工程运行建议。",
+        "每运行 12.0 h 进行一次反洗。",
+        "右栏说明双栏排序的验证方法。",
+        "左栏结束标记须先于右栏开始。",
+        "右栏清洗 15.0 min 恢复 93.5%。",
+        "右栏跨页保持先左后右顺序。",
+        "右栏页脚正文无溢出。",
+        "右栏记录 24.0 h 通量降 8.5%。",
+        "右栏另批样品恢复 89.4%。",
+        "右栏阅读顺序各页一致。",
+        "右栏末尾确认无串行。",
+        "RIGHTCOL_END 右栏内容结束。",
+    ]
+    x_left, x_right = 56, 344
+    y0, dy = 146, 15.5
+    for i, line in enumerate(left_lines):
+        page.insert_text((x_left, y0 + i * dy), line, fontname="china-ss", fontsize=10.5)
+    for i, line in enumerate(right_lines):
+        page.insert_text((x_right, y0 + i * dy), line, fontname="china-ss", fontsize=10.5)
+    page2 = doc.new_page(width=W, height=H)
+    page2.insert_text((MARGIN, 78), "1 结果与讨论", fontname="china-ss", fontsize=14)
+    left2 = [
+        "第二页左栏继续验证双栏顺序。",
+        "左栏记录通量随时间的变化。",
+        "30 min 时通量降至 16.8 L/(m²·h)。",
+        "清洗后通量恢复到 17.9 L/(m²·h)。",
+        "左栏末尾标记 TWOCOL_PAGE2_LEFT_END。",
+    ]
+    right2 = [
+        "第二页右栏给出对照实验与结论。",
+        "对照组通量仅为 14.2 L/(m²·h)。",
+        "右栏结果支持左栏结论且顺序稳定。",
+        "右栏 TWOCOL_PAGE2_RIGHT_END。",
+    ]
+    for i, line in enumerate(left2):
+        page2.insert_text((x_left, 110 + i * dy), line, fontname="china-ss", fontsize=10.5)
+    for i, line in enumerate(right2):
+        page2.insert_text((x_right, 110 + i * dy), line, fontname="china-ss", fontsize=9.5)
+    doc.save(str(path))
+    doc.close()
+
+def paper_tables_unsupported(path):
+    b = Builder(path)
+    b.title("合并单元格、多层表头与跨页表退化验证论文")
+    b.author("示例作者（某某大学 示例学院）")
+    b.heading("摘要")
+    b.para(
+        "本文构造三类无法可靠还原为文本网格的表格，用于验证 TABLE_UNSUPPORTED 分支。"
+        "三类情形分别为多层表头、缺格合并单元格和跨页续表；所有表格均不得生成伪原生表格。"
+        "实验还给出 0.63 g/L 与 12.450 min 两个基准数字，用于核对正文数字保留。"
+        "为保证文本量足够，本文还说明退化表识别规则：多层表头、缺格合并单元格与跨页续表均只保留表注，"
+        "不生成任何原生表格或伪单元格，所有失败原因均在结构化结果和限制说明中列出，同时在摘要中说明多层表头、缺格合并与跨页续表的识别标准、人工复核流程与页面核对方法，并记录表格形状数量、题注位置、图片比例与文本溢出检查结果，确保所有退化表只保留文字说明而不出现原生表格，同时在结果中明确记录各表的失败原因、表号与人工整理建议，避免把退化表误判为可还原网格，并在结构化结果中保留每条限制说明与人工复核建议，同时逐项记录页面核对结果、表格识别原因与人工整理说明，确保结果与限制说明保持一致。"
+    )
+    b.heading("1 结果")
+    b.para(
+        "结果部分先展示退化表识别流程，再逐类给出三类无法可靠还原的表格。"
+        "所有退化表只保留题注与正文说明，不生成伪造的原生表格，并在结果中标注失败原因与表号。"
+        "图 1 给出识别流程，正文在后续小节依次列出三类退化结构，便于逐项核对失败码与说明文字，结果页还逐项记录每张退化表的题注、识别原因与人工整理建议，说明为何不能可靠恢复为文本网格。"
+    )
+    b.fig("图1 三类退化表识别流程示意", [1, 2, 3, 4], ["表1", "表2", "表3", "核对"])
+    b.heading("2 多层表头与合并单元格")
+    b.para("首先给出一个两层表头的表格，第一行与第二行均不含数字，按结构启发式判为多层表头。")
+    _custom_rows(
+        b,
+        "表 1 多层表头示例",
+        [
+            ["指标", "指标", "性能", "性能"],
+            ["条件", "处理", "去除率", "稳定性"],
+            ["A", "1", "0.63", "12.450"],
+            ["B", "2", "0.71", "13.100"],
+        ],
+        [0, 126, 252, 378],
+    )
+    b.para("接着给出一个存在缺格/合并单元格的表格：数据行缺少中间单元，原始单元数不一致。")
+    _custom_rows(
+        b,
+        "表 2 合并单元格示例",
+        [
+            ["条件", "处理", "去除率"],
+            ["A", None, "96.4"],
+            ["B", "0.6", "97.1"],
+        ],
+        [0, 170, 340],
+    )
+    b.new_page()
+    b.heading("3 跨页表")
+    b.para("跨页表在页面底部给出表注与前两行，余下行延续到下一页顶部并出现续表标记。")
+    b.y = 690
+    _custom_rows(
+        b,
+        "表 3 跨页表格示例",
+        [
+            ["样品", "投加量", "去除率"],
+            ["A", "0.5", "96.4"],
+        ],
+        [0, 170, 340],
+    )
+    b.new_page()
+    b.page.insert_text((MARGIN, 64), "续表 3", fontname="china-ss", fontsize=10.5)
+    _custom_rows(
+        b,
+        None,
+        [
+            ["样品", "投加量", "去除率"],
+            ["B", "0.63", "92.3"],
+            ["C", "0.8", "89.7"],
+        ],
+        [0, 170, 340],
+    )
+    b.heading("4 结论")
+    b.para(
+        "三类退化表均应产生 TABLE_UNSUPPORTED，且演示文稿中不出现伪造的原生表格。"
+        "多层表头、缺格合并单元格与跨页续表各自带有结构化原因，正文中的 0.63 g/L 与 12.450 min 数字保持逐字可追溯，"
+        "结论页只做文字总结，不把退化表转成原生表格。"
+    )
+    b.save()
+
+
+def paper_neg_caption_cross_page(path):
+    b = Builder(path)
+    b.title("表注跨页负例验证论文")
+    b.author("示例作者（某某大学 示例学院）")
+    b.heading("摘要")
+    b.para("本文正文仅给出方法与结果说明，用于验证表注位于页底且表格主体跨到下一页时的失败码，同时记录页面边界、续表标记与表格文本提取路径的核对方法。")
+    b.heading("1 结果")
+    b.para(
+        "实验在 0.63 g/L 投加量下处理 12.450 min，去除率为 96.4%。"
+        "本负例的背景说明用于验证表注跨页场景：页面底部仅出现表注与前几行，表格主体延续到下一页顶部并带续表标记。"
+        "正文其余段落只描述实验条件与结果背景，不包含其他表格，便于准确判定失败码来自跨页表注。"
+        "此外，正文还记录温度 25.0 ℃、平行 3 次与相对标准偏差 2.5% 等核对用数字，用于保持材料文本量达到常规论文水平，"
+        "同时逐项说明页面布局、表注位置、续表标记与跨页边界的核对方法，确保该负例只触发预期的表格退化失败码而不产生其他无关提示，并记录段落文本、表注坐标与续表内容之间的对应关系，便于人工复核页面底部表格是否被完整搬移。"
+    )
+    b.y = 730
+    rect = pymupdf.Rect(MARGIN, b.y, W - MARGIN, H - MARGIN)
+    b.page.insert_textbox(rect, "表 1 表注位于页底的跨页表", fontname="china-ss", fontsize=8.5)
+    b.new_page()
+    b.page.insert_text((MARGIN, 70), "续表 1", fontname="china-ss", fontsize=10.5)
+    _custom_rows(
+        b,
+        None,
+        [
+            ["样品", "投加量", "去除率"],
+            ["A", "0.63", "96.4"],
+            ["B", "0.71", "91.8"],
+        ],
+        [0, 170, 340],
+    )
+    b.heading("2 结论")
+    b.para(
+        "表注跨页必须标记 TABLE_UNSUPPORTED，不得把半张表当成可还原文本网格。"
+        "本案例只允许出现预期的表格失败码，页面不生成原生表格，文字说明与结构化限制保持一致。"
+        "结论段同时补充背景描述，说明该类输入在真实论文中常见于排版跨页场景，需要人工复核后重新整理表格，"
+        "并核对幻灯片中的正文、页脚与图片比例保持正常，所有小数与单位均能从论文原文逐字回查，页面不出现伪造的原生表格或伪单元格，该案例的结果页只保留题注与说明文字，不把半张表格或续表行误转为原生表格形状，同时记录页面边界、续表内容与表注坐标的对应关系，便于人工复核跨页表格是否被完整搬移，并确认幻灯片中没有原生表格形状、文本溢出或图片变形，所有检查结果与结构化失败码保持一致，不出现静默通过的情况，同时保留页面与表注坐标的人工复核记录，所有页面生成与核对步骤均可重复执行并得到一致结果，确保跨页表注场景不会绕过失败码检查，且每项限制说明、页面内容与结构化结果保持一一对应，页面页脚与表格说明均清晰可复核。"
+    )
+    b.save()
+
+
+def paper_neg_image_table(path):
+    b = Builder(path)
+    b.title("纯图片表格负例验证论文")
+    b.author("示例作者（某某大学 示例学院）")
+    b.heading("摘要")
+    b.para(
+        "本文用于验证只有位图、没有文字层的表格会被识别为 TABLE_UNSUPPORTED 而不生成伪表。"
+        "摘要同时说明实验背景、测量流程与判定标准：表格若只以位图出现且题注下方没有文本网格，"
+        "则保留题注并给出结构化失败原因，不根据图像外观推测单元格内容，同时记录位图所在页面、题注位置与图像宽高比例，便于人工复核纯图片表格的边界。"
+    )
+    b.heading("1 结果")
+    b.para(
+        "正文给出 0.63 g/L 与 12.450 min 两个数字，随后给出一个位图表格。"
+        "该表格包含样品、投加量、去除率与循环次数四列，但画面仅以像素呈现，没有可供逐字提取的文字层；"
+        "测试还会核对图片比例、页面溢出与原生表格数量，确保结果页不把位图误转为原生表格，"
+        "并在结果中保留表注、结构化失败码与人工整理说明，逐页检查文本边界、页码与字体回退限制，避免位图内容被猜测成文本或单元格，同时核对图片宽高比、页面溢出与原生表格数量，确保表格区域只作为位图证据呈现而不生成伪造表格。"
+    )
+    rect = pymupdf.Rect(MARGIN, b.y, W - MARGIN, H - MARGIN)
+    used = rect.height - b.page.insert_textbox(rect, "表 1 纯图片表格（无文字层）", fontname="china-ss", fontsize=8.5)
+    b.y += used + 6
+    png = _image_table_png()
+    b.page.insert_image(pymupdf.Rect(MARGIN, b.y, W - MARGIN, b.y + 150), stream=png)
+    b.y += 165
+    b.heading("2 结论")
+    b.para(
+        "纯图片表格应产生 TABLE_UNSUPPORTED，并且不得生成原生表格或伪单元格。"
+        "本负例的正文文本量、页数与页面边界均按常规材料设置，便于区分表格退化与其他材料不足提示；"
+        "最终结果只保留与表格相关的失败码，并说明人工整理建议，"
+        "同时核对页面中的 0.63 g/L 与 12.450 min 等数字保持逐字可追溯，图片按原始宽高比放置且正文区域无溢出或重叠，页面文本、页脚与图片边界均通过逐页检查，失败原因与限制说明保持一致，同时核对位图宽高比例、题注位置与页面边界，确保表格区域只作为位图证据呈现且不产生任何伪造的原生表格或伪单元格，同时保留位图来源页面、题注位置、页面宽高比例与人工复核说明，逐页核对文本边界、页脚页码与图片显示比例，确保所有失败原因、限制说明与页面内容保持一致且不出现任何伪造表格形状或静默通过情况，并保留可复核的页面、题注、图片比例与文本边界记录，便于逐项核对负例行为，页面页脚与说明文字均清晰且保持一致。"
+    )
+    b.save()
+
+
+def paper_neg_missing_table_ref(path):
+    b = Builder(path)
+    b.title("正文引用不存在表号负例验证论文")
+    b.author("示例作者（某某大学 示例学院）")
+    b.heading("摘要")
+    b.para(
+        "本文只包含一个有效表格，但正文另外引用了不存在的表 9，用于验证 TABLE_REF_UNRESOLVED。"
+        "如表 9 所示，假设的去除率达到 99.9%，该表号在论文中没有任何表注或表格。"
+        "本段同时补充材料的实验背景与书写规范：正文引用表格时应当与文末表注逐一对应，"
+        "若引用编号缺失则必须在结构化结果与限制说明中显式报告失败码，不能静默通过。"
+    )
+    b.heading("1 结果")
+    b.para("实际有效数据见表 1：在 0.63 g/L 投加量下处理 12.450 min，去除率为 96.4%。")
+    b.para(
+        "结果分析部分给出实际测量的背景说明：投加量梯度为 0.5 g/L 与 0.63 g/L，"
+        "每个条件平行 3 次，记录去除率并核对相对标准偏差 2.5%。"
+        "除表 1 与缺失的表 9 引用外，正文不包含其他表格编号；补充说明文字用于保证材料文本量达到常规论文水平，"
+        "同时避免引入额外的表格或图注，从而让失败码定位保持唯一，"
+        "正文还逐项记录实验结果、页面比例与数字核对方法，确保表 9 的缺失引用被明确报告且不会静默通过，"
+        "所有小数、单位与百分号均保持逐字一致，页面文本不出现溢出或截断，同时核对正文引用编号与文末表注之间的对应关系，说明缺失引用在结构化结果与限制说明中的记录方式。"
+    )
+    b.table(
+        "表 1 有效数据表",
+        [
+            ["投加量 (g/L)", "时间 (min)", "去除率 (%)"],
+            ["0.5", "12.450", "83.6"],
+            ["0.63", "12.450", "96.4"],
+        ],
+    )
+    b.heading("2 结论")
+    b.para(
+        "正文引用不存在表号时必须产生 TABLE_REF_UNRESOLVED，且不得静默标记为 ok。"
+        "结论段继续说明该规则对自动演示文稿生成的意义：任何无法解析的表号引用都应进入失败列表，"
+        "并在限制说明中记录具体表号，便于人工修正正文引用或补充缺失表格。"
+        "本案例的页面、文字与图像比例均保持正常，用于确认失败码只来自缺失表号引用，"
+        "并在结果与限制说明中同时记录缺失表号、页面覆盖与来源核对状态，便于人工快速定位需要补充的表格或修正正文引用，"
+        "页面生成后逐页检查文本溢出、图片比例与 PDF 页数，确保负例只保留预期失败结构，且结果页不出现与缺失表 9 无关的伪表格、额外表注或无法解释的失败提示，所有失败码与限制说明保持一一对应。"
+    )
+    b.save()
+
+
+def paper_long_bullet(path):
+    b = Builder(path)
+    b.title("超长要点拆条与小数保留验证论文")
+    b.author("示例作者（某某大学 示例学院）")
+    b.heading("摘要")
+    b.para("本文构造包含多个小数与单位的超长要点，用于验证 BULLET_SPLIT 拆条与数字逐字保留，并在结果页与结论页记录逐页覆盖、图片比例、文本溢出与 PDF 页数，同时核对 0.63 g/L、12.450 min 与 96.4% 等关键数值在拆条后仍完整保留且与原文逐字一致。")
+    b.heading("1 结果")
+    long_sentence = (
+        "实验表明样品A在0.63 g/L投加量下处理12.450 min后去除率达到96.4%，"
+        "循环3次后保持92.3%，样品B在0.71 g/L下达到91.8%，样品C在0.8 g/L下为89.7%，"
+        "相对标准偏差均低于2.5%。"
+    )
+    b.para(long_sentence)
+    b.fig("图1 不同投加量下的去除率与循环稳定性", [71, 83, 96, 94], ["0.3", "0.5", "0.63", "0.8"])
+    b.heading("2 方法")
+    b.para(
+        "所有实验平行 3 次，取样时间点为 5.0、12.450 和 30.0 min，去除率按标准公式计算。"
+        "样品在 25.0 ℃ 恒温条件下反应，投加量梯度为 0.5、0.63、0.71 和 0.8 g/L，"
+        "每个梯度独立测量 3 次并计算平均值与相对标准偏差，以保证拆条后的数值仍可回查原文，"
+        "同时记录每个取样时间点的原始读数与平行次数，确保投影文本中的小数、单位与百分号均与原文逐字一致，且拆条只按分句边界进行，并在每个页面记录文本溢出、图片比例与页脚位置检查结果，避免拆条后出现文字截断或数字遗漏。"
+    )
+    b.heading("3 结论")
+    b.para(
+        "超长要点必须通过 BULLET_SPLIT 拆成多条，保留 0.63、12.450、96.4%、92.3%、91.8%、89.7% 和 2.5% 等全部小数 token。"
+        "拆条只允许按分句边界进行，不得截断小数、单位或百分号，也不得使用省略号替代缺失字符，"
+        "拆分后的各条共享同一原文锚点，幻灯片笔记说明拆条原因与原始句位置，页面生成后逐页核对覆盖情况与文本溢出，所有拆出的条目均保留原始小数、单位与百分号，禁止以省略号替代缺失字符或使用截断方式缩短长要点，并在拆条后逐项核对原始小数、单位与百分号全部保留，确保页面文本与来源锚点一致，同时保留原始句位置与逐页核对结果，便于后续复核，并记录拆条前后文本长度、数字保留与页面溢出检查结果，确保拆条过程可追溯且不丢失任何字符。"
+    )
+    b.save()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="selftest/_fixtures")
@@ -422,8 +841,17 @@ def main():
     paper_theory(out / "papers" / "theory.pdf")
 
     build_template(out / "template.pptx")
+    build_template(out / "template_4x3.pptx", width=10.0, height=7.5)
     build_template(out / "template_no_body.pptx", strip_body=True)
     build_template(out / "template_missing_font.pptx", font="SourceHanSerif-NotInstalled")
+    paper_boundary_4x3(out / "papers" / "boundary_4x3.pdf")
+    paper_english(out / "papers" / "boundary_english.pdf")
+    paper_two_column(out / "papers" / "boundary_two_column.pdf")
+    paper_tables_unsupported(out / "papers" / "boundary_tables.pdf")
+    paper_neg_caption_cross_page(out / "papers" / "neg_caption_cross_page.pdf")
+    paper_neg_image_table(out / "papers" / "neg_image_table.pdf")
+    paper_neg_missing_table_ref(out / "papers" / "neg_missing_table_ref.pdf")
+    paper_long_bullet(out / "papers" / "boundary_long_bullet.pdf")
 
     subprocess.run(
         [sys.executable, str(root / "selftest" / "make_long_paper.py"), "--out", str(out / "papers" / "long.pdf")],
@@ -568,6 +996,27 @@ def main():
             out / "cases",
         )
     )
+    boundary_specs = [
+        ("boundary_4x3", "boundary_4x3.pdf", "template_4x3.pptx", "4:3", "zh", "group_meeting", 6),
+        ("boundary_english", "boundary_english.pdf", "template.pptx", "16:9", "en", "group_meeting", 6),
+        ("boundary_two_column", "boundary_two_column.pdf", "template.pptx", "16:9", "zh", "group_meeting", 6),
+        ("boundary_tables_unsupported", "boundary_tables.pdf", "template.pptx", "16:9", "zh", "group_meeting", 6),
+        ("boundary_long_bullet", "boundary_long_bullet.pdf", "template.pptx", "16:9", "zh", "group_meeting", 6),
+        ("neg_table_caption_cross_page", "neg_caption_cross_page.pdf", "template.pptx", "16:9", "zh", "group_meeting", 6),
+        ("neg_table_image_only", "neg_image_table.pdf", "template.pptx", "16:9", "zh", "group_meeting", 6),
+        ("neg_table_ref_missing", "neg_missing_table_ref.pdf", "template.pptx", "16:9", "zh", "group_meeting", 6),
+    ]
+    for cid, paper_name, template_name, ratio, lang, audience, max_pages in boundary_specs:
+        cases.append(
+            make_case(
+                "papers/%s" % paper_name,
+                template_name,
+                cid,
+                {"max_pages": max_pages, "lang": lang, "audience": audience, "ratio": ratio, "min_evidence_pages": 1},
+                out / "cases",
+                extra={"venue": "Group Meeting"} if cid == "boundary_english" else None,
+            )
+        )
     subprocess.run(
         [
             sys.executable,

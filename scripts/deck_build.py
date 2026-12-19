@@ -472,6 +472,7 @@ def build(case, work, out_path):
     english_fallback = not typo.get("cjk_ok", True)
     if english_fallback:
         plan = english_only(plan, index)
+    english_labels = bool(english_fallback or str((plan.get("deck") or {}).get("lang", "zh")).lower().startswith("en"))
     if typo.get("chosen"):
         theme["major"] = typo["chosen"]
         theme["minor"] = typo["chosen"]
@@ -613,17 +614,17 @@ def build(case, work, out_path):
                 for v in visuals:
                     c = norm_space(v.get("caption") or "")
                     if not c and v.get("kind") == "eq":
-                        c = ("Eq. (%s)" if english_fallback else "式 (%s)") % v.get("number")
+                        c = ("Eq. (%s)" if english_labels else "式 (%s)") % v.get("number")
                     if c:
                         caps.append(c)
                 if caps:
                     cap = slide.shapes.add_textbox(pt(margin), pt(slide_h - 82), pt(slide_w - 2 * margin), pt(24))
                     cap.name = "T_caption"
                     cap.text_frame.word_wrap = True
-                    caption_text = "；".join(caps)[:150]
+                    caption_text = ("; " if english_labels else "；").join(caps)[:150]
                     pages_seen = [str(v.get("page")) for v in visuals if v.get("page")]
                     if pages_seen:
-                        caption_text += (" (paper p.%s)" % ",".join(pages_seen)) if english_fallback else ("（源：第 %s 页）" % ",".join(pages_seen))
+                        caption_text += (" (paper p.%s)" % ",".join(pages_seen)) if english_labels else ("（源：第 %s 页）" % ",".join(pages_seen))
                     cap.text_frame.text = caption_text
                     style_runs(cap, theme["minor"], 10)
                     page_dev.append("CAPTION_TEXTBOX")
@@ -631,12 +632,12 @@ def build(case, work, out_path):
         footer = slide.shapes.add_textbox(pt(margin), pt(slide_h - 30), pt(slide_w - 2 * margin), pt(16))
         footer.name = "T_footer"
         footer.text_frame.word_wrap = False
-        footer_title = plan["deck"]["title"][:26] if not english_fallback else "Paper deck"
+        footer_title = plan["deck"]["title"][:26] if not english_labels else "Paper deck"
         footer.text_frame.text = "%s · %d / %d" % (footer_title, page["index"], len(plan["pages"]))
         style_runs(footer, theme["minor"], 9)
         page_dev.append("FOOTER_TEXTBOX")
 
-        role_label = EN_ROLE.get(page["role"], "Slide") if english_fallback else ROLE_CN.get(page["role"], page["role"])
+        role_label = EN_ROLE.get(page["role"], "Slide") if english_labels else ROLE_CN.get(page["role"], page["role"])
         role_tag = slide.shapes.add_textbox(pt(slide_w - margin - 104), pt(slide_h - 30), pt(104), pt(16))
         role_tag.name = "T_role_tag"
         role_tag.text_frame.word_wrap = False
@@ -654,12 +655,19 @@ def build(case, work, out_path):
                 + [src.get("figure_caption", ""), src.get("table", "")]
             ).strip()
         else:
-            notes_lines = [
-                "过渡：" + notes.get("transition", ""),
-                "强调：" + notes.get("emphasis", ""),
-                "补充证据：" + notes.get("backup", ""),
-            ]
-            notes_text = "\n".join([l for l in notes_lines if l.strip("：")])
+            if english_labels:
+                notes_lines = [
+                    "Transition: " + notes.get("transition", ""),
+                    "Emphasis: " + notes.get("emphasis", ""),
+                    "Backup: " + notes.get("backup", ""),
+                ]
+            else:
+                notes_lines = [
+                    "过渡：" + notes.get("transition", ""),
+                    "强调：" + notes.get("emphasis", ""),
+                    "补充证据：" + notes.get("backup", ""),
+                ]
+            notes_text = "\n".join([l for l in notes_lines if l.split(":", 1)[-1].split("：", 1)[-1].strip()])
         slide.notes_slide.notes_text_frame.text = notes_text
 
         for code in page_dev:

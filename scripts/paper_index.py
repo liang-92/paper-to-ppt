@@ -82,7 +82,7 @@ def order_two_column(lines, page_width):
             return
         band.sort(
             key=lambda l: (
-                1 if ((l["bbox"][0] + l["bbox"][2]) / 2.0) >= mid else 0,
+                1 if l["bbox"][0] >= page_width * 0.45 else 0,
                 round(l["bbox"][1], 1),
                 l["bbox"][0],
             )
@@ -93,7 +93,7 @@ def order_two_column(lines, page_width):
     for line in sorted(lines, key=lambda l: (round(l["bbox"][1], 1), l["bbox"][0])):
         x0, _, x1, _ = line["bbox"]
         width = x1 - x0
-        full_width = width >= page_width * 0.52 or (x0 < page_width * 0.22 and x1 > page_width * 0.78)
+        full_width = width >= page_width * 0.60 or (x0 < page_width * 0.20 and x1 > page_width * 0.80)
         if full_width:
             flush()
             ordered.append(line)
@@ -189,13 +189,27 @@ def heading_number(text):
 def detect_layout(lines, page_width):
     if not lines:
         return "empty"
-    xs = sorted({round(l["bbox"][0] / 20) * 20 for l in lines})
-    left = [x for x in xs if x < page_width * 0.45]
-    right = [x for x in xs if x > page_width * 0.55]
-    if len(left) >= 2 and len(right) >= 2:
+    left_lines, right_lines = [], []
+    for line in lines:
+        x0, y0, x1, y1 = line["bbox"]
+        width = x1 - x0
+        if width < page_width * 0.18 or width > page_width * 0.50:
+            continue  # 排除短标签/单元格与全宽正文行
+        if x0 < page_width * 0.35:
+            left_lines.append(line)
+        elif x0 > page_width * 0.48:
+            right_lines.append(line)
+    if len(left_lines) >= 3 and len(right_lines) >= 3:
         mid = [l for l in lines if page_width * 0.45 <= l["bbox"][0] <= page_width * 0.55]
-        if len(mid) <= max(2, len(lines) * 0.15):
-            return "two_column"
+        if len(mid) <= max(3, len(lines) * 0.20):
+            l_top = min(l["bbox"][1] for l in left_lines)
+            l_bot = max(l["bbox"][3] for l in left_lines)
+            r_top = min(l["bbox"][1] for l in right_lines)
+            r_bot = max(l["bbox"][3] for l in right_lines)
+            overlap = max(0.0, min(l_bot, r_bot) - max(l_top, r_top))
+            span = min(l_bot - l_top, r_bot - r_top)
+            if span > 0 and overlap >= span * 0.35:
+                return "two_column"
     return "single_column"
 
 
@@ -502,7 +516,7 @@ def main():
             title_parts.append(line["text"])
         elif line["bbox"][1] < 210 and line["size"] < base * 1.0:
             front_idx.add(idx)
-    index["paper"]["title_guess"] = norm_space("".join(title_parts)) if title_parts else ""
+    index["paper"]["title_guess"] = norm_space(join_parts([{"text": t} for t in title_parts])) if title_parts else ""
 
     # 章节树：按阅读顺序把标题之间的正文归到该节
     section = None
@@ -646,10 +660,72 @@ def main():
             grid_text = ""
             if grid:
                 grid_text = " ".join(grid["columns"] + [" ".join(r) for r in grid["rows"]])
-            if not grid and not str(region_text or "").strip():
-                # 只有题注句式“表 2 汇总了…”而无表格区域/数据，属误识别题注，不作为表锚点
-                continue
+            special_reason = None
+            if not grid:
+                # 纯图片表格：题注下方区域只有位图/绘图，没有文字表格
+                image_rect = pymupdf.Rect(page.rect.x0 + 30, line["bbox"][3] + 2, page.rect.x1 - 30, bottom)
+                has_image = False
+                if not image_rect.is_empty:
+                    for img in page.get_images(full=True):
+                        try:
+                            for ir in page.get_image_rects(img[0]):
+                                rr = pymupdf.Rect(ir)
+                                inter = rr & image_rect
+                                if not inter.is_empty and inter.get_area() >= 400:
+                                    has_image = True
+                                    break
+                        except Exception:
+                            continue
+                        if has_image:
+                            break
+                drawing_area = 0.0
+                if not has_image and not image_rect.is_empty:
+                    for d in page.get_drawings():
+                        rr = d.get("rect")
+                        if rr is None:
+                            continue
+                        rr = pymupdf.Rect(rr)
+                        if rr.is_empty:
+                            continue
+                        inter = rr & image_rect
+                        if not inter.is_empty:
+                            drawing_area += inter.get_area()
+                has_region_text = bool(str(region_text or "").strip())
+                if has_image or drawing_area >= 1200 or (not has_region_text and not image_rect.is_empty and nonwhite_ratio(page, image_rect) >= 0.04):
+                    special_reason = "IMAGE_ONLY_TABLE"
+                elif not has_region_text:
+                    if line["bbox"][1] > page.rect.height * 0.55 and pno < doc.page_count:
+                        # 表注在页面底部，表格主体跨到下一页（“续表 N”或下一页顶部多列/多行）
+                        nxt_page = doc[pno]
+                        nxt_lines = line_objects(nxt_page)
+                        top_lines = [l for l in nxt_lines if l["bbox"][1] < nxt_page.rect.height * 0.45]
+                        continued = any(
+                            re.search(
+                                r"(?:续表\s*%s\b|(?:Table|表)\s*%s\b.*(?:continued|续))"
+                                % (re.escape(str(item["number"])), re.escape(str(item["number"]))),
+                                l["text"],
+                                re.I,
+                            )
+                            for l in top_lines
+                        )
+                        multi_rows = 0
+                        seen_y = []
+                        for l in top_lines:
+                            yc = round((l["bbox"][1] + l["bbox"][3]) / 2.0, 1)
+                            if any(abs(yc - y0) <= 4 for y0 in seen_y):
+                                multi_rows += 1
+                            else:
+                                seen_y.append(yc)
+                        if continued or (len(top_lines) >= 4 and multi_rows >= 2):
+                            special_reason = "CROSS_PAGE_TABLE_CAPTION"
+                        else:
+                            continue
+                    else:
+                        # 只有题注句式“表 2 汇总了…”而无表格区域/数据，属误识别题注，不作为表锚点
+                        continue
             reasons = list((grid or {}).get("unsupported_reasons") or [])
+            if special_reason:
+                reasons.append(special_reason)
             if reasons:
                 kind = "table_unsupported"
                 columns, rows = [], []
@@ -679,6 +755,8 @@ def main():
                     {
                         "code": "TABLE_UNSUPPORTED",
                         "detail": "%s 第%d页：%s" % (aid, pno, ",".join(reasons)),
+                        "table_id": aid,
+                        "reasons": reasons,
                     }
                 )
             if section is not None:
@@ -780,7 +858,12 @@ def main():
         header_hits = bool(headers) and sum(1 for h in headers[:2] if any(h in norm_space(l["text"]) for l in top)) >= min(2, len(headers))
         row_ys = {round(l["bbox"][1] / 4.0) for l in top if l.get("size", 0) >= base * 0.82}
         continued_caption = any(
-            ("续表" in l["text"]) or re.search(r"(Table|表)\s*%s\b.*(continued|续)" % re.escape(str(tab.get("number") or "")), l["text"], re.I)
+            re.search(
+                r"(?:续表\s*%s\b|(?:Table|表)\s*%s\b.*(?:continued|续))"
+                % (re.escape(str(tab.get("number") or "")), re.escape(str(tab.get("number") or ""))),
+                l["text"],
+                re.I,
+            )
             for l in nxt[:16]
         )
         if continued_caption or (header_hits and len(row_ys) >= 2):
@@ -872,6 +955,34 @@ def main():
 
     index["figures"] = dedupe(index["figures"])
     index["tables"] = dedupe(index["tables"])
+
+    # 正文引用的表号必须能在当前索引 tables 找到；不存在则报 TABLE_REF_UNRESOLVED，不静默放过。
+    known_table_numbers = {str(t.get("number")) for t in index["tables"]}
+    table_ref_re = re.compile(r"(?:(?<![代发列外图仪手表])表|\bTable)\s*([0-9]+(?:[.\-][0-9]+)?)", re.I)
+    unresolved_tables = {}
+    for sec in index["sections"]:
+        for m in table_ref_re.finditer(sec.get("text") or ""):
+            num = m.group(1)
+            if num not in known_table_numbers:
+                unresolved_tables.setdefault(num, {"table_number": num, "pages": [], "sections": []})
+                if sec.get("page") not in unresolved_tables[num]["pages"]:
+                    unresolved_tables[num]["pages"].append(sec.get("page"))
+                if sec.get("id") not in unresolved_tables[num]["sections"]:
+                    unresolved_tables[num]["sections"].append(sec.get("id"))
+    for num, info in sorted(unresolved_tables.items()):
+        detail = "正文引用表 %s，但 tables 索引中不存在该表号/表锚点" % num
+        failure = {
+            "code": "TABLE_REF_UNRESOLVED",
+            "detail": detail,
+            "table_number": num,
+            "pages": info["pages"],
+            "sections": info["sections"],
+            "reason": "TABLE_REF_UNRESOLVED",
+        }
+        index["failures"].append(failure)
+        tag = "TABLE_REF_UNRESOLVED:%s" % num
+        if tag not in index["limits"]:
+            index["limits"].append(tag)
 
     index["counts"] = {
         "sections": len(index["sections"]),

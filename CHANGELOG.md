@@ -1,3 +1,13 @@
+## v1.14.0 / 提交包 v0.7.10（边界 8 类×3、状态与失败码一致、独立断言与当前证据索引）
+
+包体：50 个文本文件；以包内 `compliance_check.py` 实测为准。
+
+- 状态一致：`POINT_COVERAGE_MIN=0.9` 阈值下 `NO_SECTION`、`POINT_COVERAGE_LOW`、`TABLE_MISSING`、`TABLE_UNSUPPORTED`、`TABLE_REF_UNRESOLVED` 等阻断码同步写入 `failures`/`limits` 并降 `partial`；`LIMITS.md` 与 `SKILL.md` 对 `TABLE_MISSING` 统一为阻断，不再静默 `ok`。
+- 边界夹具各 3 次：4:3 论文→deck、英文论文、双栏栏块顺序（左栏在右栏前）、合并/跨页/多层表 `TABLE_UNSUPPORTED` 且原生表格 0、超长要点只出现 `BULLET_SPLIT` 并保留 `0.63`/`12.450` 等小数 token；三组表格负例（表注跨页、纯图片表格、不存在表号引用）分别产生预期 `TABLE_UNSUPPORTED`/`TABLE_UNSUPPORTED`/`TABLE_REF_UNRESOLVED` 失败码。
+- 自测与独立断言：`run_selftest.py --section core`（32 项）与 `--section boundary`（8 类×3 次）分段运行并写 `test_report.json`/`boundary_report.json`；新增不 import 生成器的 `selftest/independent_assertions.py`（evidence_map 覆盖率、数字/图号一致、备注不抄正文），输出逐项 PASS/FAIL 与 `independent_assertions.json`。
+- 文件数保持 50：删除旧 `examples/selftest_output.txt` 抵消新增 `selftest/independent_assertions.py`；`examples/result_evidence.json` 升级为 v0.7.10 当前证据索引与关键脚本 SHA256；清理 `evidence/v079_v078` 等包外路径引用。
+- 增益口径：`gain_report.json` 保持 `arm="non-agent"`、`real_agent_arm=false`、`measured_gain=0.0`，真实双 Agent 臂未验证不伪造。
+
 ## v1.13.0 / 提交包 v0.7.9（状态一致性与边界显式化；独立断言与 non-agent 增益声明）
 
 包体：50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。
@@ -6,7 +16,7 @@
 - 解析边界：双栏按栏块排序（`layout_order=column_blocks`、`TWO_COLUMN_COLUMN_BLOCK_ORDER`）；合并单元格/缺格、空单元格、多层表头与跨页续表标 `TABLE_UNSUPPORTED`（`kind=table_unsupported`，不伪造表格）；公式位图按编号同带裁剪并绑定 `eq:` 锚点与 asset 哈希。
 - 排版边界：超长要点按分句拆条（`BULLET_SPLIT`）并重选字号，不再用 `BULLET_CLAMPED` 截断丢字；按模板实际宽高识别 4:3/16:9，4:3 模板已用独立夹具实跑；公式无 caption 时生成“式 (N)”锚点。
 - 渲染器边界：`fake_office_renderer` 桩渲染不冒充真实证明，`renderer_is_stub=true`、`RENDERER_STUB_UNVERIFIED`、`limits` 记 `NO_REAL_RENDERER`，有效稿降 `partial` 且 PDF 路径走 `not_generated`。
-- 证据与增益：新增不 import 生成器的独立断言集（核对 evidence_map、数字、图号与备注、当前运行目录）；`gain_report.json` 显式标 `arm="non-agent"`/`real_agent_arm=false`，说明增益 0 因缺真实双 Agent 臂；新增 `github_research.md` 记录公开项目结构对照（只学结构与思路，不复制代码/文字或分数）。
+- 证据与增益：新增不 import 生成器的独立断言集（核对 evidence_map、数字、图号与备注、当前运行目录）；`gain_report.json` 显式标 `arm="non-agent"`/`real_agent_arm=false`，说明增益 0 因缺真实双 Agent 臂；公开项目结构对照结论记录在交付报告（未额外增加文件以免突破 50 文件上限）。
 - 版本与文档：`SKILL.md` 压至 6042 B（≤7500 B），README/SUBMISSION/USAGE/LIMITS/references/examples 同步 v0.7.9；旧冻结包、旧证据与评分器未改动。
 
 ## v1.12.0 / 提交包 v0.7.8（失败出口契约修复：非 null 占位、artifacts 去悬空、守卫查 null）

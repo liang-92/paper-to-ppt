@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,8 +60,43 @@ def capability_checks(fixtures, out):
     items = []
     base = out / "capability"
 
+    # 独立子流水线并行跑，彼此只读 fixtures、各写独立工作目录；串行版本在 4 核环境超过 200s。
+    cap_jobs = [
+        ("conflict", "case_conflict.json", True, None),
+        ("conflict_rate", "case_conflict_rate.json", True, None),
+        ("fontfb", "case_exp_12p.json", False, {"DECK_FONT_BLOCK": "Microsoft YaHei"}),
+        ("merge", "case_exp_merge.json", True, None),
+        ("target8", "case_exp_8p.json", True, None),
+        ("long", "case_long_12p.json", True, None),
+        ("lock_default", "case_exp_8p.json", False, None),
+        ("lock_simhei", "case_exp_8p.json", False, {"DECK_FONT_BLOCK": "Microsoft YaHei"}),
+        (
+            "lock_nocjk",
+            "case_exp_8p.json",
+            False,
+            {"DECK_FONT_BLOCK": "Microsoft YaHei,Noto Sans CJK SC,Source Han Sans SC,WenQuanYi Zen Hei,SimHei,SimSun,Arial Unicode MS,PingFang SC"},
+        ),
+        ("long_forced_8", "case_long_8p.json", True, None),
+    ]
+
+    def _cap_job(job):
+        tag, case_name, skip_pdf, extra_env = job
+        cmd = [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(fixtures / "cases" / case_name), "--work", str(base / tag)]
+        if skip_pdf:
+            cmd.append("--skip-pdf")
+        env = None
+        if extra_env:
+            env = dict(os.environ)
+            env.update(extra_env)
+        started = time.time()
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=env)
+        return tag, proc.returncode, round(time.time() - started, 1)
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        cap_done = {row[0]: row for row in ex.map(_cap_job, cap_jobs)}
+
     work = base / "conflict"
-    rc, _, _ = run(fixtures / "cases" / "case_conflict.json", work, None, True)
+    rc = cap_done["conflict"][1]
     conflict = common.read_json(work / "conflicts.json") if (work / "conflicts.json").exists() else {"conflicts": [], "dimension_mismatches": []}
     found = conflict.get("conflicts", [])
     mismatches = conflict.get("dimension_mismatches", [])
@@ -71,7 +108,7 @@ def capability_checks(fixtures, out):
     )
 
     work_rate = base / "conflict_rate"
-    rc_rate, _, _ = run(fixtures / "cases" / "case_conflict_rate.json", work_rate, None, True)
+    rc_rate = cap_done["conflict_rate"][1]
     rate = common.read_json(work_rate / "conflicts.json") if (work_rate / "conflicts.json").exists() else {"conflicts": []}
     rate_found = rate.get("conflicts", [])
     rate_ok = (
@@ -94,15 +131,12 @@ def capability_checks(fixtures, out):
     )
 
     work = base / "fontfb"
-    cmd = [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(fixtures / "cases" / "case_exp_12p.json"), "--work", str(work)]
-    env = dict(**__import__("os").environ)
-    env["DECK_FONT_BLOCK"] = "Microsoft YaHei"
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=env)
+    fontfb_rc = cap_done["fontfb"][1]
     result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
     typo = result.get("typography", {})
     overflow = result.get("overflow", {})
     ok = (
-        proc.returncode == 0
+        fontfb_rc == 0
         and typo.get("available") is False
         and typo.get("chosen") not in (None, "Microsoft YaHei")
         and bool(typo.get("fallback_reason"))
@@ -124,16 +158,13 @@ def capability_checks(fixtures, out):
     items.append({"check": "capability:overflow_negative", "ok": all(payload.get("caught", {}).values()), "detail": {"caught": payload.get("caught"), "real_pages": payload.get("real_overflow_pages"), "overlap_pages": payload.get("text_over_image_pages"), "table_pages": payload.get("table_overflow_pages")}})
 
     work = base / "merge"
-    run(fixtures / "cases" / "case_exp_merge.json", work, None, True)
     plan = common.read_json(work / "page_plan.json") if (work / "page_plan.json").exists() else {"pages": []}
     merged = [p["index"] for p in plan.get("pages", []) if p.get("merged_from")]
     items.append({"check": "capability:merged_page", "ok": bool(merged), "detail": {"merged_pages": merged}})
 
     target8 = base / "target8"
-    run(fixtures / "cases" / "case_exp_8p.json", target8, None, True)
     short = common.read_json(target8 / "result.json") if (target8 / "result.json").exists() else {}
     long_work = base / "long"
-    run(fixtures / "cases" / "case_long_12p.json", long_work, None, True)
     long_r = common.read_json(long_work / "result.json") if (long_work / "result.json").exists() else {}
     ratio = None
     try:
@@ -164,18 +195,8 @@ def capability_checks(fixtures, out):
 
     # 页数锁定：同一案例三种字体都必须等于 target_pages
     lock_pages, runs = [], {}
-    for tag, block in (("default", None), ("simhei", "Microsoft YaHei"), ("nocjk", "Microsoft YaHei,Noto Sans CJK SC,Source Han Sans SC,WenQuanYi Zen Hei,SimHei,SimSun,Arial Unicode MS,PingFang SC")):
+    for tag in ("default", "simhei", "nocjk"):
         w = base / ("lock_" + tag)
-        env = dict(**__import__("os").environ)
-        if block:
-            env["DECK_FONT_BLOCK"] = block
-        subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(fixtures / "cases" / "case_exp_8p.json"), "--work", str(w)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            env=env,
-        )
         r = common.read_json(w / "result.json") if (w / "result.json").exists() else {}
         runs[tag] = {"pages": r.get("page_count"), "status": r.get("status"), "chosen": r.get("typography", {}).get("chosen"), "english_only": r.get("typography", {}).get("english_only")}
         lock_pages.append(r.get("page_count"))
@@ -202,7 +223,6 @@ def capability_checks(fixtures, out):
 
     # 长论文 + 案例强制 8 页
     w = base / "long_forced_8"
-    run(fixtures / "cases" / "case_long_8p.json", w, None, True)
     lr = common.read_json(w / "result.json") if (w / "result.json").exists() else {}
     plan8 = common.read_json(w / "page_plan.json") if (w / "page_plan.json").exists() else {}
     merges = plan8.get("deck", {}).get("merge_reasons", [])
@@ -793,12 +813,298 @@ def insufficient_case_check(fixtures, out):
     return {"case": "short_3p_material_limited", "checks": checks, "summary": result.get("status"), "stderr": ""}
 
 
+
+BOUNDARY_CASES = [
+    "boundary_4x3",
+    "boundary_english",
+    "boundary_two_column",
+    "boundary_tables_unsupported",
+    "boundary_long_bullet",
+    "neg_table_caption_cross_page",
+    "neg_table_image_only",
+    "neg_table_ref_missing",
+]
+
+
+def _image_aspects(work):
+    """独立读取 assets 图片真实宽高比，用于核对幻灯片图片比例未变形。"""
+    import hashlib
+
+    aspects = {}
+    assets = Path(work) / "assets"
+    if not assets.exists():
+        return aspects
+    for path in assets.iterdir():
+        if not path.is_file():
+            continue
+        try:
+            data = path.read_bytes()
+            sha = hashlib.sha256(data).hexdigest()
+            pix = __import__("pymupdf").Pixmap(str(path))
+            if pix.height:
+                aspects[sha] = round(pix.width / pix.height, 4)
+        except Exception:
+            continue
+    return aspects
+
+
+def _boundary_run(case_id, fixtures, work, skip_pdf=False):
+    started = time.time()
+    rc, summary, elapsed = run(fixtures / "cases" / ("%s.json" % case_id), work, None, skip_pdf)
+    result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+    build = common.read_json(work / "build_report.json") if (work / "build_report.json").exists() else {}
+    index = common.read_json(work / "paper_index.json") if (work / "paper_index.json").exists() else {}
+    snapshot = common.read_json(work / "deck_snapshot.json") if (work / "deck_snapshot.json").exists() else {}
+    try:
+        import pymupdf
+
+        pdf_actual = len(pymupdf.open(str(work / "deck.pdf"))) if (work / "deck.pdf").exists() else 0
+        pdf_text = "".join(pg.get_text() for pg in pymupdf.open(str(work / "deck.pdf"))) if (work / "deck.pdf").exists() else ""
+    except Exception:
+        pdf_actual = 0
+        pdf_text = ""
+    aspects = _image_aspects(work)
+    build_pages = {pg.get("index"): pg for pg in build.get("pages", [])}
+    snap_pages = {pg.get("index"): pg for pg in snapshot.get("pages", [])}
+    overflow = result.get("overflow") or {}
+    pdf_overflow = {}
+    if (work / "pdf_overflow.json").exists():
+        pdf_overflow = common.read_json(work / "pdf_overflow.json")
+    overflow_pages = set(overflow.get("real_pages") or []) | set(pdf_overflow.get("real_overflow_pages") or [])
+    pages = []
+    for pg in result.get("pages", []):
+        pid = pg.get("index")
+        bp = build_pages.get(pid, {})
+        snap_page = snap_pages.get(pid, {})
+        pictures = []
+        for sh in snap_page.get("shapes", []):
+            if str(sh.get("type", "")).startswith("PICTURE"):
+                ratio = round(sh["width"] / sh["height"], 4) if sh.get("height") else None
+                src_ratio = aspects.get(sh.get("image_sha256"))
+                err = round(abs(ratio - src_ratio), 4) if ratio and src_ratio else None
+                pictures.append({"name": sh.get("name"), "ratio": ratio, "source_ratio": src_ratio, "ratio_error": err})
+        pages.append(
+            {
+                "index": pid,
+                "role": pg.get("role"),
+                "status": pg.get("status"),
+                "coverage": pg.get("coverage"),
+                "fit": pg.get("fit"),
+                "overflow": pid in overflow_pages or bool(bp.get("overflow")),
+                "deviation_codes": [d.get("code") if isinstance(d, dict) else d for d in (bp.get("deviations") or [])] if isinstance(bp.get("deviations"), list) else pg.get("deviation_codes", []),
+                "bullets": bp.get("bullets"),
+                "rendered_bullets": bp.get("rendered_bullets"),
+                "bullet_split": bool(bp.get("bullet_split")),
+                "has_picture": bool(pictures),
+                "pictures": pictures,
+                "table": pg.get("table"),
+            }
+        )
+    reason_map = {}
+    for t in index.get("tables", []):
+        reason_map[str(t.get("number"))] = list(t.get("unsupported_reasons") or t.get("reasons") or [])
+    return {
+        "case_id": case_id,
+        "work": str(work),
+        "rc": rc,
+        "guard": summary.get("guard"),
+        "elapsed_seconds": elapsed,
+        "wall_seconds": round(time.time() - started, 1),
+        "status": result.get("status"),
+        "failures": [f.get("code") for f in result.get("failures", [])],
+        "failure_details": result.get("failures", []),
+        "limits": result.get("limits", []),
+        "pages": result.get("page_count"),
+        "pdf_page_count": result.get("pdf_page_count"),
+        "pdf_actual_pages": pdf_actual,
+        "pdf_cjk_chars": len([c for c in pdf_text if "\u4e00" <= c <= "\u9fff"]),
+        "snapshot_sha": snapshot.get("sha256") or snapshot_sha(work),
+        "slide_size": result.get("slide_size"),
+        "deck_ratio": result.get("deck_ratio"),
+        "layout": index.get("paper", {}).get("layout"),
+        "section_text": "\n".join(sec.get("text", "") for sec in index.get("sections", [])),
+        "table_reasons": reason_map,
+        "anchors": sorted({a for pg in result.get("pages", []) for a in (pg.get("anchors") or [])}),
+        "overflow": overflow,
+        "overflow_pages": sorted(overflow_pages),
+        "deviations": sorted({(d.get("code") if isinstance(d, dict) else d) for pg in build.get("pages", []) for d in (pg.get("deviations") or [])}),
+        "build_pages": build.get("pages", []),
+        "snapshot_pages": snapshot.get("pages", []),
+        "page_records": pages,
+        "result": result,
+        "build": build,
+        "index": index,
+    }
+
+
+def boundary_checks(fixtures, out, repeat=3, workers=3, skip_pdf=False):
+    """边界/负例夹具各重复运行并按预期断言，逐页记录覆盖/图片比例/溢出/PDF 页数。"""
+    base = out / "boundary"
+    base.mkdir(parents=True, exist_ok=True)
+    jobs = [(cid, i) for cid in BOUNDARY_CASES for i in range(1, repeat + 1)]
+    raw = {}
+
+    def work_one(job):
+        cid, i = job
+        return job, _boundary_run(cid, fixtures, base / cid / ("run%d" % i), skip_pdf)
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        for job, payload in ex.map(work_one, jobs):
+            raw[job] = payload
+
+    checks, entries = [], []
+    for cid in BOUNDARY_CASES:
+        runs = [raw[(cid, i)] for i in range(1, repeat + 1)]
+        shas = [r["snapshot_sha"] for r in runs if r["snapshot_sha"]]
+        deterministic = len(shas) == repeat and len(set(shas)) == 1
+        per_run_ok = all(
+            r["rc"] == 0
+            and r["guard"] is True
+            and r["pages"] == r["pdf_page_count"] == r["pdf_actual_pages"]
+            and not r["overflow_pages"]
+            and all(p["coverage"] is not None and p["coverage"] >= 0.9 for p in r["page_records"] if p["role"] != "cover")
+            and all(e["ratio_error"] is None or e["ratio_error"] <= 0.05 for p in r["page_records"] for e in p["pictures"])
+            and not any(code in ("BULLET_CLAMPED", "BULLET_TRUNCATED", "TEXT_TRUNCATED") for code in r["deviations"])
+            for r in runs
+        )
+        case_ok = False
+        extra = {}
+        r0 = runs[0]
+        if cid == "boundary_4x3":
+            size = r0.get("slide_size") or [0, 0]
+            ratio_val = round(size[0] / size[1], 4) if len(size) == 2 and size[1] else 0
+            extra = {
+                "slide_size": size,
+                "ratio_value": ratio_val,
+                "anchors": r0["anchors"],
+            }
+            case_ok = (
+                r0["status"] == "ok"
+                and r0["failures"] == []
+                and abs(ratio_val - 4 / 3) < 0.02
+                and all(a in r0["anchors"] for a in ("eq:1", "fig:1", "tab:1"))
+            )
+        elif cid == "boundary_english":
+            extra = {"pdf_cjk_chars": r0["pdf_cjk_chars"], "failures": r0["failures"], "anchors": r0["anchors"]}
+            case_ok = (
+                r0["status"] == "ok"
+                and r0["failures"] == []
+                and r0["pdf_cjk_chars"] == 0
+                and all(a in r0["anchors"] for a in ("fig:1", "tab:1"))
+            )
+        elif cid == "boundary_two_column":
+            text = r0["section_text"]
+            positions = {k: text.find(k) for k in ("LEFTCOL_START", "LEFTCOL_END", "RIGHTCOL_START", "RIGHTCOL_END", "TWOCOL_PAGE2_LEFT_END", "TWOCOL_PAGE2_RIGHT_END")}
+            ordered = (
+                positions["LEFTCOL_START"] >= 0
+                and positions["LEFTCOL_START"] < positions["LEFTCOL_END"] < positions["RIGHTCOL_START"] < positions["RIGHTCOL_END"]
+                and 0 <= positions["TWOCOL_PAGE2_LEFT_END"] < positions["TWOCOL_PAGE2_RIGHT_END"]
+            )
+            extra = {"layout": r0["layout"], "marker_positions": positions, "ordered": ordered}
+            case_ok = r0["status"] == "ok" and r0["failures"] == [] and r0["layout"] == "two_column" and ordered and "TWO_COLUMN_COLUMN_BLOCK_ORDER" in r0["limits"]
+        elif cid == "boundary_tables_unsupported":
+            reasons = set()
+            for rs in r0["table_reasons"].values():
+                reasons.update(rs)
+            reasons_text = "|".join(sorted(reasons))
+            native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
+            extra = {"table_reasons": r0["table_reasons"], "reasons_text": reasons_text, "native_tables": native_tables, "failures": r0["failures"]}
+            case_ok = (
+                r0["status"] == "partial"
+                and r0["failures"].count("TABLE_UNSUPPORTED") == 3
+                and "MULTI_LEVEL_HEADER" in reasons_text
+                and ("ROW_CELL_COUNT_MISMATCH_OR_MERGED_CELL" in reasons_text or "EMPTY_CELL_OR_MERGED_SPAN" in reasons_text)
+                and "CROSS_PAGE_TABLE" in reasons_text
+                and native_tables == 0
+            )
+        elif cid == "boundary_long_bullet":
+            tokens = ["0.63", "12.450", "96.4%", "92.3%", "91.8%", "89.7%", "2.5%"]
+            snap_text = ""
+            split_pages = []
+            for pg in r0["snapshot_pages"]:
+                st_parts = []
+                for sh in pg.get("shapes", []):
+                    if sh.get("name") == "Content Placeholder 2":
+                        st_parts.extend(sh.get("text") or [])
+                if pg.get("index") == 4:
+                    snap_text = "".join(st_parts)
+                if any(p.get("index") == pg.get("index") and p.get("bullet_split") for p in r0["page_records"]):
+                    split_pages.append(pg.get("index"))
+            missing_tokens = [t for t in tokens if t not in snap_text]
+            bad_dev = [c for c in r0["deviations"] if "CLAMP" in c or "TRUNC" in c]
+            extra = {"tokens_missing": missing_tokens, "split_pages": split_pages, "page4_text": snap_text, "bad_deviations": bad_dev, "deviations": r0["deviations"]}
+            case_ok = (
+                r0["status"] == "ok"
+                and r0["failures"] == []
+                and bool(split_pages)
+                and "BULLET_SPLIT" in r0["deviations"]
+                and not missing_tokens
+                and not bad_dev
+                and all(t in r0["section_text"] for t in tokens)
+            )
+        elif cid == "neg_table_caption_cross_page":
+            reasons = r0["table_reasons"].get("1", [])
+            native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
+            extra = {"failures": r0["failures"], "reasons": reasons, "native_tables": native_tables}
+            case_ok = r0["status"] == "partial" and r0["failures"] == ["TABLE_UNSUPPORTED"] and "CROSS_PAGE_TABLE_CAPTION" in reasons and native_tables == 0
+        elif cid == "neg_table_image_only":
+            reasons = r0["table_reasons"].get("1", [])
+            native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
+            extra = {"failures": r0["failures"], "reasons": reasons, "native_tables": native_tables}
+            case_ok = r0["status"] == "partial" and r0["failures"] == ["TABLE_UNSUPPORTED"] and "IMAGE_ONLY_TABLE" in reasons and native_tables == 0
+        elif cid == "neg_table_ref_missing":
+            native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
+            extra = {"failures": r0["failures"], "limits": r0["limits"], "native_tables": native_tables}
+            case_ok = (
+                r0["status"] == "partial"
+                and "TABLE_REF_UNRESOLVED" in r0["failures"]
+                and "TABLE_REF_UNRESOLVED:9" in r0["limits"]
+                and r0["status"] != "ok"
+            )
+        ok = bool(deterministic and per_run_ok and case_ok)
+        checks.append({"check": "boundary:%s" % cid, "ok": ok})
+        entries.append(
+            {
+                "case_id": cid,
+                "ok": ok,
+                "deterministic": deterministic,
+                "per_run_ok": per_run_ok,
+                "snapshot_sha": shas[0] if shas else None,
+                "runs": [
+                    {
+                        "run": i + 1,
+                        "work": r["work"],
+                        "rc": r["rc"],
+                        "guard": r["guard"],
+                        "elapsed_seconds": r["elapsed_seconds"],
+                        "status": r["status"],
+                        "failures": r["failures"],
+                        "limits": r["limits"],
+                        "pages": r["pages"],
+                        "pdf_page_count": r["pdf_page_count"],
+                        "pdf_actual_pages": r["pdf_actual_pages"],
+                        "snapshot_sha": r["snapshot_sha"],
+                        "overflow_pages": r["overflow_pages"],
+                        "deviations": r["deviations"],
+                        "page_records": r["page_records"],
+                    }
+                    for i, r in enumerate(runs)
+                ],
+                **extra,
+            }
+        )
+    write_json(out / "boundary_report.json", {"cases": entries, "checks": checks})
+    return checks, entries
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixtures", default="selftest/_fixtures")
     ap.add_argument("--out", default="selftest/_run/selftest")
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--skip-pdf", action="store_true")
+    ap.add_argument("--section", choices=["core", "boundary", "all"], default="all")
+    ap.add_argument("--workers", type=int, default=3)
     args = ap.parse_args()
 
     fixtures = (ROOT / args.fixtures).resolve()
@@ -808,6 +1114,19 @@ def main():
 
     checks = []
     report = {"fixtures": str(fixtures), "repeat": args.repeat, "cases": [], "edge": [], "env": {}}
+    if args.section == "boundary":
+        bchecks, bentries = boundary_checks(fixtures, out, args.repeat, args.workers, args.skip_pdf)
+        report["boundary"] = bentries
+        report["checks"] = bchecks
+        report["passed"] = len([c for c in bchecks if c["ok"]])
+        report["failed"] = len([c for c in bchecks if not c["ok"]])
+        report["residual_failures"] = [c["check"] for c in bchecks if not c["ok"]]
+        report["contract_violations"] = [c["check"] for c in bchecks if not c["ok"]]
+        report["determinism"] = all(c["deterministic"] for c in bentries) if bentries else False
+        report["ok"] = report["failed"] == 0
+        write_json(out / "test_report.json", report)
+        print(json.dumps({"passed": report["passed"], "failed": report["failed"], "determinism": report["determinism"]}, ensure_ascii=False))
+        return 0 if report["ok"] else 1
 
     try:
         import pymupdf
@@ -822,46 +1141,56 @@ def main():
     except ImportError:
         report["env"]["python_pptx"] = "missing"
 
+    def main_job(job):
+        case_id, i = job
+        work = out / case_id / ("run%d" % i)
+        rc, summary, elapsed = run(fixtures / "cases" / ("%s.json" % case_id), work, None, args.skip_pdf)
+        sha = snapshot_sha(work)
+        result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
+        pages = result.get("page_count", 0)
+        return case_id, i, {
+            "run": i,
+            "rc": rc,
+            "status": result.get("status"),
+            "pages": pages,
+            "slot_fill_rate": result.get("evidence", {}).get("slot_fill_rate"),
+            "content_coverage": result.get("evidence", {}).get("content_coverage"),
+            "pdf": common.is_generated(result.get("pdf_path")),
+            "guard": summary.get("guard"),
+            "snapshot_sha": sha,
+            "seconds": elapsed,
+        }
+
+    main_jobs = [(case_id, i) for case_id in MAIN_CASES for i in range(1, args.repeat + 1)]
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as ex:
+        done_main = list(ex.map(main_job, main_jobs))
+    by_case = {}
+    for case_id, i, item in done_main:
+        by_case.setdefault(case_id, []).append(item)
     for case_id in MAIN_CASES:
-        entry = {"case_id": case_id, "runs": [], "deterministic": False, "passed": False}
-        shas = []
-        for i in range(1, args.repeat + 1):
-            work = out / case_id / ("run%d" % i)
-            rc, summary, elapsed = run(fixtures / "cases" / ("%s.json" % case_id), work, None, args.skip_pdf)
-            sha = snapshot_sha(work)
-            result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
-            pages = result.get("page_count", 0)
-            entry["runs"].append(
-                {
-                    "run": i,
-                    "rc": rc,
-                    "status": result.get("status"),
-                    "pages": pages,
-                    "slot_fill_rate": result.get("evidence", {}).get("slot_fill_rate"),
-                    "content_coverage": result.get("evidence", {}).get("content_coverage"),
-                    "pdf": common.is_generated(result.get("pdf_path")),
-                    "guard": summary.get("guard"),
-                    "snapshot_sha": sha,
-                    "seconds": elapsed,
-                }
-            )
-            if sha:
-                shas.append(sha)
+        runs = sorted(by_case.get(case_id, []), key=lambda r: r["run"])
+        entry = {"case_id": case_id, "runs": runs, "deterministic": False, "passed": False}
+        shas = [r["snapshot_sha"] for r in runs if r["snapshot_sha"]]
         entry["deterministic"] = len(shas) == args.repeat and len(set(shas)) == 1
         entry["passed"] = (
             entry["deterministic"]
-            and all(r["rc"] == 0 and r["guard"] and r["status"] == "ok" for r in entry["runs"])
-            and all(r["pages"] > 0 for r in entry["runs"])
+            and all(r["rc"] == 0 and r["guard"] and r["status"] == "ok" for r in runs)
+            and all(r["pages"] > 0 for r in runs)
         )
         checks.append({"check": "main:%s" % case_id, "ok": entry["passed"]})
         report["cases"].append(entry)
 
-    for case_id in EDGE_CASES:
+    def edge_job(case_id):
         work = out / "edge" / case_id
         rc, summary, elapsed = run(fixtures / "cases" / ("%s.json" % case_id), work, None, args.skip_pdf)
         result = common.read_json(work / "result.json") if (work / "result.json").exists() else {}
         deviations = common.read_json(work / "deviations.json") if (work / "deviations.json").exists() else {"items": []}
         pdf_report = common.read_json(work / "pdf_report.json") if (work / "pdf_report.json").exists() else {}
+        return case_id, work, rc, summary, elapsed, result, deviations, pdf_report
+
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as ex:
+        done_edge = list(ex.map(edge_job, EDGE_CASES))
+    for case_id, work, rc, summary, elapsed, result, deviations, pdf_report in done_edge:
         codes = {f.get("code") for f in result.get("failures", [])}
         dev_codes = {d.get("code") for d in deviations.get("items", [])}
         expect = {"case_id": case_id, "rc": rc, "status": result.get("status"), "pages": result.get("page_count"), "seconds": elapsed}
@@ -929,9 +1258,17 @@ def main():
     report["typography_case"] = typo_check
     report["capabilities"] = capability_checks(fixtures, out)
     checks.extend(report["capabilities"])
+    boundary_det = True
+    if args.section in ("boundary", "all"):
+        bchecks, bentries = boundary_checks(fixtures, out, args.repeat, args.workers, args.skip_pdf)
+        checks.extend(bchecks)
+        report["boundary"] = bentries
+        boundary_det = all(c["deterministic"] for c in bentries) if bentries else False
     report["passed"] = len([c for c in checks if c["ok"]])
     report["failed"] = len([c for c in checks if not c["ok"]])
-    report["determinism"] = all(c["deterministic"] for c in report["cases"]) if report["cases"] else False
+    report["residual_failures"] = [c["check"] for c in checks if not c["ok"]]
+    report["contract_violations"] = [c["check"] for c in checks if not c["ok"]]
+    report["determinism"] = (all(c["deterministic"] for c in report["cases"]) if report["cases"] else True) and boundary_det
     report["ok"] = report["failed"] == 0
     write_json(out / "test_report.json", report)
     print(json.dumps({"passed": report["passed"], "failed": report["failed"], "determinism": report["determinism"]}, ensure_ascii=False))

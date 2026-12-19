@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -78,7 +79,13 @@ def content_checks(plan, index, snapshot):
     for page in snapshot["pages"]:
         pid = page["index"]
         spec = plan_pages.get(pid, {})
-        text = " ".join(t for sh in content_shapes(page) for t in sh.get("text", []))
+        text_parts = []
+        for sh in content_shapes(page):
+            for t in sh.get("text", []):
+                if sh.get("name") in ("Title 1", "Title 2", "T_title", "T_title_fallback"):
+                    t = re.sub(r"^\s*\d+(?:\.\d+)*\s+(?=[A-Za-z])", "", t or "")
+                text_parts.append(t)
+        text = " ".join(text_parts)
         bullets = spec.get("bullets", [])
         anchor_ids = spec.get("anchor_ids", [])
         anchor_texts = [anchors[a]["text"] for a in anchor_ids if a in anchors]

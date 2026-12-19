@@ -111,3 +111,15 @@ python scripts/compliance_check.py --root . [--exclude selftest/_run]
 | `number_bad_pages` 非空 | 页面数字未出现在锚点原文 | 检查是否手写了论文里没有的数字；禁止补数 |
 | `NO_RENDERER` | 机器无 PowerPoint/LibreOffice | 仍需交付 pptx，`pdf_path="not_generated"`；PDF 由有 Office 的机器补导出 |
 | `RENDERER_STUB_UNVERIFIED` | 仅检测到 fake_office_renderer 桩 | 不记为真实渲染证明；`status=partial`，`limits` 记 `NO_REAL_RENDERER` |
+| `TABLE_UNSUPPORTED` / `TABLE_REF_UNRESOLVED` | 合并/缺格、多层表头、跨页题注、纯图片表格无法还原；正文引用了索引中不存在的表号 | 不生成伪表；`paper_index.json` 的 `kind=table_unsupported` 或 `unresolved_table_refs` 记录原因，`make_result.py` 写入 `failures`/`limits` 并降 `partial` |
+
+## 6. 自测与独立断言
+
+```text
+python selftest/make_fixtures.py --out selftest/_fixtures
+python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/selftest --section core --workers 4
+python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/boundary --section boundary --workers 4
+python selftest/independent_assertions.py --fixtures selftest/_fixtures --out selftest/_run/independent
+```
+
+`--section core` 覆盖三篇主论文（各 3 次）、四类破坏性案例、页数/状态/字体与能力检查；`--section boundary` 对 4:3、英文、双栏、合并/跨页/多层表、超长要点与三组表格负例各跑 3 次，逐页记录 coverage/图片比例/溢出/PDF 页数并写 `boundary_report.json`；`independent_assertions.py` 不 import `scripts/` 生成器，独立核对 evidence_map 覆盖率、数字/图号一致与备注不抄正文，逐项输出 PASS/FAIL 与 `independent_assertions.json`。所有产物位于 `--out` 指定目录，不引用包外 evidence。

@@ -4,7 +4,7 @@
 
 - **双栏按栏块排序**：`paper_index.py` 检测到双栏后，以全宽行切分栏带，带内先左栏自上而下再右栏自上而下，记录 `paper.layout_order=column_blocks` 与 `limits: TWO_COLUMN_COLUMN_BLOCK_ORDER`。不规则多栏、浮动图跨栏或表格跨栏仍可能需要人工目检，但不再按整页 `y→x` 交错读行。
 - **图件是页面裁剪，不是重绘**：优先提取 PDF 嵌入原图 bytes 与真实 bbox，否则按 drawing 实际 bbox 裁剪；会连带图内坐标轴标签；不可重绘的数据不生成新曲线。图注在下一页、或图为整页扫描件时可能 `missing`。
-- **表格只还原简单文本网格**：合并单元格/缺格、空单元格、多层表头、跨页续表均无法可靠还原；此时 `paper_index.py` 保留题注并标记 `kind=table_unsupported`，`make_result.py` 输出 `TABLE_UNSUPPORTED`（阻断，`status=partial`，`limits` 同步记录），不生成伪表。带 `tab:` 锚点却没有真实表格的页面记 `TABLE_MISSING`，同样是阻断项而非 `status=ok`。
+- **表格只还原简单文本网格**：合并单元格/缺格、空单元格、多层表头、跨页续表均无法可靠还原；此时 `paper_index.py` 保留题注并标记 `kind=table_unsupported`，`make_result.py` 输出 `TABLE_UNSUPPORTED`（阻断，`status=partial`，`limits` 同步记录），不生成伪表。表格题注跨页或纯图片表格同样记 `TABLE_UNSUPPORTED`；正文引用 `tab:N` 但当前索引不存在对应表题记 `TABLE_REF_UNRESOLVED`（伴随 `SOURCE_TRACE_INCOMPLETE`），均为阻断项。带 `tab:` 锚点却没有真实表格的页面记 `TABLE_MISSING`，同样是阻断项而非 `status=ok`。
 - **公式位图锚点**：位图公式按公式编号同一水平带裁剪原图，保存 `asset` 与 `equation_bbox`，生成 `eq:` 锚点并在证据页展示；公式文本不重排、不做 LaTeX 识别。裁剪区域为空时仅保留编号锚点并写明 note。
 - **中文 PDF 若字体无 ToUnicode**：抽取文本可能出现乱码或丢字符（例如下标 ₂ 丢失），此时数字核对会失败，流水线按“数字不可回溯”降级，不会猜数。
 
@@ -31,6 +31,6 @@
 
 ## 未覆盖
 
-- 论文语言为英文时的要点长度控制未单独调参（拆条阈值按中文字符宽度估算，英文走字符宽度测量）。
+- 英文论文已由 `boundary_english` 夹具各 3 次验证（6 页、PDF 汉字 0、无溢出）；更长的英文段落拆条阈值未单独调参（英文走字符宽度测量）。
 - 参考文献页不进 PPT；致谢、作者简介不生成页面。
 - 不支持从 docx/LaTeX 源文件解析，只吃 PDF。

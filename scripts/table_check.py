@@ -30,7 +30,7 @@ from common import write_json
 EMU = 12700
 
 
-def check(pptx_path, footer=20.0, plan=None):
+def check(pptx_path, footer=20.0, plan=None, index=None):
     from pptx import Presentation
 
     prs = Presentation(str(pptx_path))
@@ -71,11 +71,16 @@ def check(pptx_path, footer=20.0, plan=None):
     tab_pages = []
     tab_page_checks = []
     missing_table_pages = []
+    unsupported_ids = {
+        t.get("id") for t in (index or {}).get("tables", []) if t.get("kind") == "table_unsupported"
+    }
     if plan:
         for page in plan.get("pages", []):
             figure = page.get("figure") or {}
             anchors = [str(a) for a in (page.get("anchor_ids") or [])]
-            tab_ids = [a for a in anchors if a.startswith("tab:")]
+            tab_ids = [a for a in anchors if a.startswith("tab:") and a not in unsupported_ids]
+            if figure.get("anchor_id") in unsupported_ids:
+                figure = {}
             if figure.get("kind") != "tab" and not tab_ids:
                 continue
             pid = page.get("index")
@@ -119,7 +124,8 @@ def main():
     work = Path(args.work).resolve()
     pptx = Path(args.pptx) if args.pptx else work / "deck.pptx"
     plan = common.read_json(work / "page_plan.json") if (work / "page_plan.json").exists() else None
-    report = check(pptx, args.footer, plan)
+    index = common.read_json(work / "paper_index.json") if (work / "paper_index.json").exists() else None
+    report = check(pptx, args.footer, plan, index=index)
     write_json(work / "table_check.json", report)
     print(
         json.dumps(

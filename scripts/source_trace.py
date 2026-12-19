@@ -214,7 +214,8 @@ def build(index, plan, emap=None, table_report=None):
         if page.get("role") == "cover":
             nums = []
         else:
-            nums = _page_numbers(" ".join([title, claim] + [_text(b) for b in page.get("bullets", [])]), index, page, citations)
+            title_for_numbers = re.sub(r"^\s*\d+(?:\.\d+)*\s+(?=[A-Za-z])", "", title)
+            nums = _page_numbers(" ".join([title_for_numbers, claim] + [_text(b) for b in page.get("bullets", [])]), index, page, citations)
         for n in nums:
             n["page"] = pid
         all_numbers.extend(nums)

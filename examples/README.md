@@ -52,8 +52,13 @@ python scripts/run_pipeline.py --case examples/_fixtures/cases/case_short_3p.jso
 ## 自测
 
 ```bash
-python selftest/run_selftest.py --fixtures examples/_fixtures/base --out examples/_run/selftest
+python selftest/make_fixtures.py --out selftest/_fixtures
+python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/selftest --section core --workers 4
 # {"passed": 32, "failed": 0, "determinism": true}
+python selftest/run_selftest.py --fixtures selftest/_fixtures --out selftest/_run/boundary --section boundary --workers 4
+# {"passed": 8, "failed": 0, "determinism": true}
+python selftest/independent_assertions.py --fixtures selftest/_fixtures --out selftest/_run/independent
+# 读取 independent_assertions.json 的 passed/failed 与逐项 PASS/FAIL
 ```
 
-自测覆盖三篇模拟论文各三次、四类破坏性案例、页数锁定、状态聚合、模板 11 页/计划 8 页、以及独立 3 页短材料夹具与官方 `short_3p` 对齐（输入 3 页、输出 2 页稿与 2 页 PDF，`page_count_source=pptx`，`status=ok`）。顶层 `page_count` 取最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`planned_page_count` 单列计划页数，`pdf_page_count` 单列 PDF 实际页数。
+自测覆盖三篇模拟论文各三次、四类破坏性案例、页数锁定、状态聚合、模板 11 页/计划 8 页、独立 3 页短材料夹具与官方 `short_3p` 对齐（输入 3 页、输出 2 页稿与 2 页 PDF，`page_count_source=pptx`，`status=ok`）；`--section boundary` 对 4:3、英文、双栏、合并/跨页/多层表、超长要点及三组表格负例各跑 3 次并输出 `boundary_report.json`，不依赖包外 evidence 目录；`independent_assertions.py` 不 import 生成器，独立核对 evidence_map 覆盖率、数字/图号一致与备注不抄正文。顶层 `page_count` 取最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`planned_page_count` 单列计划页数，`pdf_page_count` 单列 PDF 实际页数。

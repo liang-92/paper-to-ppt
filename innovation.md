@@ -39,8 +39,15 @@
 - **边界**：要点是抽取式而非生成式，遇到论文只给结论不给中间句时，页面会显得"原料不足"；
   这是刻意选择——宁少写，不编造。
 
+## v0.7.10 更新
+
+- 状态与失败码一致：`POINT_COVERAGE_MIN=0.9` 阈值下 `NO_SECTION`、`POINT_COVERAGE_LOW`、`TABLE_MISSING`、`TABLE_UNSUPPORTED`、`TABLE_REF_UNRESOLVED` 等阻断码同步写入 `failures`/`limits` 并降 `partial`；三组表格负例（题注跨页、纯图片表格、不存在表号引用）均产生预期 `TABLE_*` 失败码，不静默 `ok`。
+- 双栏栏块排序修复（左栏行 x0 判定，marker 顺序严格左栏先于右栏）；合并/跨页/多层表输出 `TABLE_UNSUPPORTED` 且不建伪表；超长要点只出现 `BULLET_SPLIT`，保留 0.63、12.450 等小数 token；补 4:3 模板与位图公式 `eq:` 锚点；英文模式 PDF 无汉字。
+- 独立证据：`selftest/run_selftest.py --section boundary --workers 4` 对 8 类夹具各跑 3 次，结果写入当前 `--out` 的 `boundary_report.json`；`selftest/independent_assertions.py` 不 import 生成器，独立核对 evidence_map 覆盖率、数字/图号一致与备注不抄正文，结果写入当前 `--out` 的 `independent_assertions.json`；`examples/result_evidence.json` 记录当前版本证据索引与关键脚本 SHA256，不依赖包外 evidence 目录。
+- `gain_report.json` 保持 `arm="non-agent"`、`real_agent_arm=false`、`measured_gain=0.0`，不把脚本基线写成 Agent 臂。
+
 ## v0.7.9 更新
 
 - 双栏栏块排序（`paper_index.py` 将排序后的 per_page lines 传入 `collect_page`）、合并/缺格/多层/跨页表 `TABLE_UNSUPPORTED`、超长要点 `BULLET_SPLIT`、4:3 模板、公式位图锚点与 stub 渲染降级。
-- 独立证据与断言：`evidence/v079_v078/` 下外部夹具各 3 次运行，`independent_assertions.py` 不 import 生成器独立核对 evidence_map/数字/图号/备注与当前运行目录。
+- 独立断言：`selftest/independent_assertions.py` 不 import 生成器独立核对 evidence_map/数字/图号/备注与当前运行目录；当前版本证据索引改由包内脚本与 `examples/result_evidence.json` 承载。
 - `gain_report.json` 标 `arm="non-agent"`、`real_agent_arm=false`，不把脚本基线写成 Agent 臂。
