@@ -67,7 +67,7 @@
 
 证据增强字段：`narrative` 校验主线角色链、页脚角色标签与主张唯一性；`notes_audit` 统计备注与当页正文 12-gram 重合（应为 0）；`template_audit` 按 code 汇总占位符偏差；`page_anchor_summary` 与逐页 `anchor_pages` 给出论文页码锚点；`figure_ref_audit` 核对图/表编号唯一、图注编号一致、正文图/表引用可解析；这些非通过项写入 limits/failures；图/表引用未解析、来源不完整、页数不足目标等阻断项使顶层状态为 `partial`。
 
-`status` 判定：解析致命失败、加密无密码、无文字层（`NO_TEXT_LAYER`）、缺文件（`INDEX_FAILED`）→ `failed` 且不生成假稿；有效稿存在但存在阻断项（`TABLE_MISSING`/`FIGURE_MISSING`/`SOURCE_TRACE_INCOMPLETE`/`PAGE_COUNT_TARGET_MISMATCH`/目标下 `EVIDENCE_PAGES_LT_MIN`）→ `partial`；无阻断 → `ok`。材料有限、PDF 页数偏差、无渲染器等只记录不改主状态。
+`status` 判定：解析致命失败、加密无密码、无文字层（`NO_TEXT_LAYER`）、缺文件（`INDEX_FAILED`）→ `failed` 且不生成假稿；有效稿存在但存在阻断项（`NO_SECTION`/`POINT_COVERAGE_LOW`（阈值 0.9）/`TABLE_MISSING`/`TABLE_UNSUPPORTED`/`FIGURE_MISSING`/`SOURCE_TRACE_INCOMPLETE`/`PAGE_COUNT_TARGET_MISMATCH`/目标下 `EVIDENCE_PAGES_LT_MIN`/`RENDERER_STUB_UNVERIFIED`）→ `partial`；无阻断 → `ok`。材料有限（`MATERIAL_LIMITED`）、页数偏差、无渲染器（仅限制 PDF 交付）只记录不改主状态。
 
 失败出口的必填字段（平台把 null 视为缺失，因此失败时也不能留 null）：
 

@@ -24,6 +24,7 @@ from common import sha256_file, write_json
 
 CHAIN_KW = ("摘要", "abstract", "引言", "introduction", "前言", "方法", "method", "材料", "结果", "result", "讨论", "discussion", "结论", "conclusion")
 EXCLUDE_KW = ("参考文献", "references", "致谢", "acknowledg", "作者简介", "附录", "appendix")
+POINT_COVERAGE_MIN = 0.9
 
 
 ROLE_LABEL = {
@@ -197,7 +198,10 @@ def chain_sections(index):
     for sec in index.get("sections", []):
         title = (sec.get("title") or "").strip()
         low = title.lower()
-        if len(sec.get("text", "")) < 30:
+        if re.match(r"^第\d+页$", title):
+            excluded.append({"id": sec["id"], "title": title, "why": "论文页兜底标题，不是作者章节标题"})
+            continue
+        if not (sec.get("text") or "").strip():
             continue
         if any(kw in low for kw in EXCLUDE_KW):
             excluded.append({"id": sec["id"], "title": title, "why": "参考文献/致谢/附录，不属于论证链"})
@@ -251,7 +255,7 @@ def key_points(index, chain, per_section=3):
     for sec in chain:
         if any(k in sec.get("title", "").lower() for k in ("摘要", "abstract")):
             continue
-        sents = [s for s in common.split_sentences(sec.get("text", "")) if 20 <= len(s) <= 180]
+        sents = [s for s in common.split_sentences(sec.get("text", "")) if 8 <= len(s) <= 180]
         if not sents:
             continue
         used = set()
@@ -280,7 +284,7 @@ def key_points(index, chain, per_section=3):
 def point_hit(point, text):
     """要点是否落在页面上：共享数字且字符覆盖 ≥0.5，或字符覆盖 ≥0.72。
 
-    压缩式引用带“…”时，只要删除后剩余前缀仍是原句前缀且长度 ≥20，
+    压缩式引用带“…”时，只要删除后剩余前缀仍是原句前缀且长度 ≥8，
     视为命中；删减片段由 evidence_map 的 deleted_spans 负责核验。
     """
     pnums = {n["key"] for n in common.find_numbers(point)}
@@ -291,7 +295,7 @@ def point_hit(point, text):
             segment = segment.strip()
             tail = re.split(r"[。；;]", segment)[-1].strip()
             for candidate in (segment, tail):
-                if len(candidate) >= 20 and point.startswith(candidate):
+                if len(candidate) >= 8 and point.startswith(candidate):
                     return True, max(cv, 0.72), shared
     return ((shared and cv >= 0.5) or cv >= 0.72), cv, shared
 
@@ -329,7 +333,8 @@ def point_coverage(index, chain, plan, work):
             }
         )
     total = len(rows)
-    rate = round(covered / total, 3) if total else 0.0
+    rate = round(covered / total, 3) if total else None
+    evaluable = total > 0
     section_counts = {}
     for row in rows:
         entry = section_counts.setdefault(row["section"], {"points": 0, "rules": {}, "covered": 0})
@@ -345,7 +350,9 @@ def point_coverage(index, chain, plan, work):
             "qualifier": "含但/然而/仅/受限于/条件下/范围内/可能/需进一步等限定语优先",
             "conclusion": "三条规则不足时用表明/说明/因此/结论/显著等结论词补齐",
         },
-        "threshold": 0.9,
+        "threshold": POINT_COVERAGE_MIN,
+        "threshold_blocking": True,
+        "evaluable": evaluable,
         "point_coverage": rate,
         "counts": {"points": total, "covered": covered, "missed": total - covered},
         "section_counts": section_counts,
@@ -355,7 +362,7 @@ def point_coverage(index, chain, plan, work):
         "# 要点级覆盖",
         "",
         "- 定义：%s" % report["definition"],
-        "- 结果：%d / %d = %s（阈值 0.9）" % (covered, total, rate),
+        "- 结果：%d / %d = %s（阈值 %s；无可评要点时记 None 且不触发低覆盖）" % (covered, total, "N/A" if rate is None else rate, POINT_COVERAGE_MIN),
         "",
         "## 分母构成",
         "",
@@ -414,6 +421,7 @@ def coverage_report(index, plan, work):
     report["point_coverage"] = pc["point_coverage"]
     report["point_counts"] = pc["counts"]
     report["point_threshold"] = pc["threshold"]
+    report["point_coverage_evaluable"] = pc["evaluable"]
     lines = [
         "# section_coverage 明细",
         "",
@@ -440,7 +448,10 @@ def coverage_report(index, plan, work):
         "",
         "## 要点级覆盖",
         "",
-        "- 结果：%d / %d = %s（阈值 0.9）" % (pc["counts"]["covered"], pc["counts"]["points"], pc["point_coverage"]),
+        "- 结果：%d / %d = %s（阈值 %s，低覆盖阻断；0 条可评要点记 None 不误报）" % (
+            pc["counts"]["covered"], pc["counts"]["points"],
+            "N/A" if pc["point_coverage"] is None else pc["point_coverage"], POINT_COVERAGE_MIN,
+        ),
         "- 明细见 `section_coverage_points.md`；章节级 1.0 只作兜底，内容完整看要点级。",
     ]
     (work / "section_coverage.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -511,8 +522,13 @@ def build_result(case, work):
     pdf = work / "deck.pdf"
     font_metrics = deck_font_stats(pptx)
     template_stats = deck_template_stats(pptx)
-    pdf_pages = pdf_page_count(pdf)
-    pdf_ok = bool(pdf_report and pdf_report.get("ok") and pdf.exists() and pdf_pages is not None)
+    renderer_env = (pdf_report or {}).get("environment") or {}
+    renderer_is_stub = bool(
+        renderer_env.get("renderer_is_stub")
+        or str((pdf_report or {}).get("method") or "").startswith("office-renderer(fake_stub")
+    )
+    pdf_pages = None if renderer_is_stub else pdf_page_count(pdf)
+    pdf_ok = bool(pdf_report and pdf_report.get("ok") and pdf.exists() and pdf_pages is not None and not renderer_is_stub)
 
     emap_pages = {p["index"]: p for p in emap["pages"]}
     fit_pages = {p["index"]: p for p in fit["pages"]}
@@ -608,7 +624,9 @@ def build_result(case, work):
     failures = []
     for f in index.get("failures", []):
         failures.append(f)
-    if not pdf_ok:
+    if renderer_is_stub:
+        failures.append({"code": "RENDERER_STUB_UNVERIFIED", "detail": "所选渲染器是 fake_office_renderer 桩，不能作为真实渲染证明"})
+    elif not pdf_ok:
         failures.append({"code": "PDF_NOT_RENDERED", "detail": "未找到可用渲染器，未生成 PDF"})
     # 对齐官方 page_count 语义：顶层 page_count 是最终成稿页数（PPTX 实际页数；
     # 无 PPTX 时取 PDF 实际页数），计划页数只放 planned_page_count。
@@ -656,10 +674,16 @@ def build_result(case, work):
                 % ",".join(material_notes),
             }
         )
-    if not pdf_ok:
+    if renderer_is_stub:
+        limits.append("NO_REAL_RENDERER")
+        limits.append("RENDERER_STUB_UNVERIFIED")
+    elif not pdf_ok:
         limits.append("NO_RENDERER")
     if index["paper"].get("layout") == "two_column":
-        limits.append("TWO_COLUMN_LAYOUT_ORDER_APPROXIMATE")
+        if index["paper"].get("layout_order") == "column_blocks":
+            limits.append("TWO_COLUMN_COLUMN_BLOCK_ORDER")
+        else:
+            limits.append("TWO_COLUMN_LAYOUT_ORDER_APPROXIMATE")
     if all_pages_degraded:
         limits.append("ALL_PAGES_DEGRADED")
         failures.append(
@@ -701,7 +725,7 @@ def build_result(case, work):
     if real is not None:
         for pid in sorted(set(real) - set(estimated)):
             failures.append({"code": "TEXT_OVERFLOW_REAL", "detail": "第%d页实测越界（PDF 文本层）" % pid})
-    sections = [s for s in index.get("sections", []) if len(s.get("text", "")) >= 30]
+    sections = [s for s in index.get("sections", []) if len(s.get("text", "")) >= 8]
     cited = {a for p in plan["pages"] for a in p.get("anchor_ids", []) if a.startswith("sec:")}
     cov_report = coverage_report(index, plan, work)
     table_report = common.read_json(work / "table_check.json") if (work / "table_check.json").exists() else {}
@@ -723,6 +747,17 @@ def build_result(case, work):
             failures.append({"code": "TABLE_MISSING", "detail": "第%s页表锚点缺可解析源数据，未生成原生表格" % bp.get("index")})
         if "FIGURE_ASSET_MISSING" in bp_dev:
             failures.append({"code": "FIGURE_MISSING", "detail": "第%s页图锚点缺可用图片资源，未插入 picture" % bp.get("index")})
+    for tab in index.get("tables", []) or []:
+        if tab.get("kind") == "table_unsupported":
+            reasons = ",".join(tab.get("unsupported_reasons") or []) or "UNKNOWN_TABLE_STRUCTURE"
+            failures.append(
+                {
+                    "code": "TABLE_UNSUPPORTED",
+                    "detail": "表 %s（第%s页）结构不受支持：%s；未生成原生表格，保留题注与原文锚点" % (
+                        tab.get("number"), tab.get("page"), reasons,
+                    ),
+                }
+            )
     target_pages = (plan.get("deck") or {}).get("target_pages") or (case.get("deck") or {}).get("target_pages")
     if target_pages and page_count != int(target_pages):
         failures.append({"code": "PAGE_COUNT_TARGET_MISMATCH", "detail": "目标 %s 页，实际 %d 页" % (target_pages, page_count)})
@@ -742,8 +777,17 @@ def build_result(case, work):
 
     if cov_report["counts"]["chain"] < 1:
         failures.append({"code": "NO_SECTION", "detail": "未识别到可用的论证链章节"})
-    if cov_report["point_coverage"] < 0.9:
-        failures.append({"code": "POINT_COVERAGE_LOW", "detail": "要点级覆盖 %s < 0.9" % cov_report["point_coverage"]})
+    pc_value = cov_report.get("point_coverage")
+    pc_evaluable = bool(cov_report.get("point_coverage_evaluable", pc_value is not None))
+    if pc_evaluable and pc_value is not None and pc_value < POINT_COVERAGE_MIN:
+        failures.append(
+            {
+                "code": "POINT_COVERAGE_LOW",
+                "detail": "要点级覆盖 %s < %s（可评要点 %s 条）" % (
+                    pc_value, POINT_COVERAGE_MIN, cov_report.get("point_counts", {}).get("points"),
+                ),
+            }
+        )
     integrity = build.get("integrity") or {}
     if integrity.get("english_only") and not integrity.get("assert_ok"):
         failures.append({"code": "NOTES_SOURCE_MISMATCH", "detail": "备注汉字数 != 原文汉字数"})
@@ -756,15 +800,28 @@ def build_result(case, work):
     # PDF 实际页数与 PPTX 不一致只记录偏差（渲染器/测试夹具注入），不改变主状态；
     # target_pages 明确要求时的目标页数失配、图表锚点未解析、无文字层等才阻断。
     blocking_codes = hard_fail_codes | {
-        "PAGE_COUNT_TARGET_MISMATCH", "TABLE_MISSING", "FIGURE_MISSING",
+        "PAGE_COUNT_TARGET_MISMATCH", "TABLE_MISSING", "TABLE_UNSUPPORTED", "FIGURE_MISSING",
         "TEXT_OVERFLOW", "TEXT_OVERFLOW_REAL", "SOURCE_TRACE_INCOMPLETE",
         "NOTES_SOURCE_MISMATCH", "COVERAGE_SEMANTICS_CONFLICT",
+        "NO_SECTION", "POINT_COVERAGE_LOW", "RENDERER_STUB_UNVERIFIED",
     }
     if target_pages:
         blocking_codes.add("EVIDENCE_PAGES_LT_MIN")
     failure_codes = [f.get("code") for f in failures]
     blocking_hits = sorted({c for c in failure_codes if c in blocking_codes})
     hard_fail = any(c in hard_fail_codes for c in failure_codes)
+    # failures 与 limits 同源：所有阻断码必须能在 limits 找到对应记录，避免 status/failures/limits 互相矛盾。
+    for code in failure_codes:
+        if code in ("NO_SECTION", "POINT_COVERAGE_LOW", "TABLE_MISSING", "TABLE_UNSUPPORTED") and code not in limits:
+            limits.append(code)
+    if pc_evaluable and pc_value is not None and pc_value < POINT_COVERAGE_MIN:
+        tag = "POINT_COVERAGE_LOW:%s<%s" % (pc_value, POINT_COVERAGE_MIN)
+        if tag not in limits:
+            limits.append(tag)
+    for code in blocking_hits:
+        tag = "BLOCKING:%s" % code
+        if tag not in limits:
+            limits.append(tag)
     if hard_fail or not (valid_pptx or valid_pdf):
         status = "failed"
     elif blocking_hits:
@@ -847,7 +904,9 @@ def build_result(case, work):
         # 契约要求非 null：未生成的产物用 not_generated 哨兵，页数用 0，
         # 与 page_count_source=none / limits.no_deck_generated 一起表达失败语义。
         "pptx_path": str(pptx) if valid_pptx else common.NOT_GENERATED,
-        "pdf_path": str(pdf) if valid_pdf else (str(pdf) if pdf.exists() and pdf.stat().st_size > 0 else common.NOT_GENERATED),
+        "pdf_path": str(pdf) if valid_pdf else common.NOT_GENERATED,
+        "renderer_is_stub": renderer_is_stub,
+        "renderer_evidence_level": "stub_unverified" if renderer_is_stub else ("real_render" if valid_pdf else "none"),
         "preview_path": pdf_report.get("preview_png") if pdf_ok and pdf_report else None,
         "preview_ok": bool(pdf_report and pdf_report.get("preview_ok")),
         "page_count": page_count,
@@ -856,6 +915,8 @@ def build_result(case, work):
         # 顶层 page_count 是最终成稿页数（来源见 page_count_source）；计划与 PDF 实际分开。
         "page_count_source": page_count_source,
         "template_slides_removed": build.get("template_slides_removed"),
+        "deck_ratio": build.get("slide_ratio"),
+        "slide_size": build.get("slide"),
         "degraded_pages": len(degraded_page_indexes),
         "degraded_page_indexes": degraded_page_indexes,
         "deviation_pages": len(deviation_pages),
@@ -922,10 +983,15 @@ def build_result(case, work):
             "section_coverage_definition": "章节级兜底：被至少一页引用的论证链章节 / 论证链章节总数（排除参考文献、致谢、附录）；内容是否完整以 point_coverage 为准",
             "section_coverage_detail": {"section_coverage": cov_report["section_coverage"], "counts": cov_report["counts"], "uncovered": cov_report["uncovered"], "excluded": cov_report["excluded_sections"]},
             "point_coverage": cov_report["point_coverage"],
-            "point_coverage_definition": "每章抽 2–3 个关键结论/关键数字，命中需共享数字且字符覆盖 ≥0.5，或字符覆盖 ≥0.72",
-            "point_coverage_threshold": 0.9,
+            "point_coverage_evaluable": cov_report.get("point_coverage_evaluable", False),
+            "point_coverage_definition": "每章抽 2–3 个关键结论/关键数字，命中需共享数字且字符覆盖 ≥0.5，或字符覆盖 ≥0.72；0 条可评要点记 None",
+            "point_coverage_threshold": POINT_COVERAGE_MIN,
             "point_coverage_detail": common.read_json(work / "section_coverage_points.json"),
-            "content_complete": cov_report["point_coverage"] >= 0.9,
+            "content_complete": bool(
+                cov_report.get("point_coverage_evaluable")
+                and cov_report["point_coverage"] is not None
+                and cov_report["point_coverage"] >= POINT_COVERAGE_MIN
+            ),
             "content_pages": emap["global"]["content_pages"],
             "source_trace": source_report["summary"],
             "page_anchors": page_anchor_summary,

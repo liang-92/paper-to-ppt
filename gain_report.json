@@ -1,5 +1,5 @@
 {
-  "report_version": "v0.7.8",
+  "report_version": "v0.7.9",
   "n": 3,
   "method": {
     "without_skill": "确定性 naive 摘要贴页基线：先 clear_template_slides 清空模板自带页，再优先摘要章节（无摘要则最长章节）把原句直接贴到一页，不绑定锚点、不写备注、不按要点裁剪",
@@ -11,7 +11,9 @@
       "同一套溢出与数字检查器",
       "基线先清模板页，保留基线与技能逐页原文 baseline_raw.json"
     ],
-    "caveat": "这是可复现的 naive 摘要贴页基线对照，不是同一 LLM 提示词切换 Skill 的 A/B；本机没有模型接口，不伪造同提示词输出"
+    "caveat": "这是可复现的 naive 摘要贴页基线对照，不是同一 LLM 提示词切换 Skill 的 A/B；本机没有模型接口，不伪造同提示词输出",
+    "arm": "non-agent",
+    "real_agent_arm": false
   },
   "runs": [
     {
@@ -183,5 +185,17 @@
     "python scripts/baseline_compare.py --case <fixtures>/cases/case_exp_12p.json --work <selftest_out>/case_exp_12p/run1",
     "python scripts/baseline_compare.py --case <fixtures>/cases/case_review_10p.json --work <selftest_out>/case_review_10p/run1"
   ],
-  "raw_outputs": "每次 baseline_compare.py 生成 baseline.pptx、baseline_raw.json（基线/技能逐页原文、快照哈希、meta）与本目录同结构 gain_report.json"
+  "raw_outputs": "每次 baseline_compare.py 生成 baseline.pptx、baseline_raw.json（基线/技能逐页原文、快照哈希、meta）与本目录同结构 gain_report.json",
+  "arm": "non-agent",
+  "real_agent_arm": false,
+  "agent_gain_status": {
+    "measured_gain": 0.0,
+    "reason": "缺少真实同模型同权限双 Agent 臂，仅完成脚本基线与技能路径非 Agent 对照",
+    "required_for_real_gain": [
+      "同模型同权限双 Agent 原始输出",
+      "日志",
+      "耗时",
+      "返工页数"
+    ]
+  }
 }

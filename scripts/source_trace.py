@@ -230,15 +230,21 @@ def build(index, plan, emap=None, table_report=None):
             tab_rendered = None
             if is_tab and table_report is not None:
                 tab_rendered = bool((tab_checks.get(pid) or {}).get("ok"))
+            is_eq = vis.get("kind") == "eq" or str(vis.get("anchor_id") or "").startswith("eq:")
+            eq_caption = _text(vis.get("caption") or "")
+            eq_caption_ok = is_eq and bool(fa) and bool(
+                re.fullmatch(r"(?:式|Eq\.?)\s*\(?%s\)?" % re.escape(str(vis.get("number") or "")), eq_caption)
+                or eq_caption in (_text(fa.get("title") or ""), _text(fa.get("text") or ""))
+            )
             fig_item = {
                 "page": pid,
                 "anchor_id": vis.get("anchor_id"),
-                "kind": "tab" if is_tab else "fig",
+                "kind": "eq" if is_eq else ("tab" if is_tab else "fig"),
                 "number": str(vis.get("number") or ""),
                 "caption": vis.get("caption"),
                 "paper_page": vis.get("page") or fa.get("page"),
                 "asset": vis.get("asset") or fa.get("asset"),
-                "caption_verbatim": bool(vis.get("caption") and _text(vis.get("caption")) in _anchor_text(index, vis.get("anchor_id"))),
+                "caption_verbatim": eq_caption_ok if is_eq else bool(vis.get("caption") and _text(vis.get("caption")) in _anchor_text(index, vis.get("anchor_id"))),
                 "table_rendered": tab_rendered,
                 "bound": bool(vis.get("anchor_id") and fa and (tab_rendered is not False)),
             }
@@ -307,6 +313,11 @@ def build(index, plan, emap=None, table_report=None):
                 if str(f.get("number") or "") == r["number"] and r.get("kind", kind) == kind:
                     r["deck_pages"].append(p["page"])
                     r["resolved"] = True
+        if not r["resolved"] and r.get("kind") == "tab":
+            tab = tables.get(r.get("number"))
+            if tab and tab.get("kind") == "table_unsupported":
+                r["resolved"] = True
+                r["resolution"] = "TABLE_UNSUPPORTED_ACKNOWLEDGED"
     total_numbers = len([n for n in all_numbers if not n.get("is_citation")])
     passed_numbers = len([n for n in all_numbers if not n.get("is_citation") and n["status"] == "verbatim"])
     citation_count = len([n for n in all_numbers if n.get("is_citation")])

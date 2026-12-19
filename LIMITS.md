@@ -2,29 +2,26 @@
 
 ## 解析侧
 
-- **单栏假设**：`paper_index.py` 按 `y → x` 排序读行。检测到双栏时记 `TWO_COLUMN_LAYOUT_ORDER_APPROXIMATE`，
-  跨栏句子可能被拼接错；此时要点仍绑定锚点、数字仍可回溯，但语义顺序需人工过一遍。
-- **图件是页面裁剪，不是重绘**：`extract=page_clip`，会连带图内坐标轴标签；不可重绘的数据不生成新曲线。
-  图注在下一页、或图为整页扫描件时可能 `missing`。
-- **表格只还原文本网格**：`paper_index.py` 从文本层按行列聚类还原简单表格（非合并单元格、单页内），`deck_build.py` 用 `python-pptx` 插入真实表格；合并单元格、跨页表、纯图片表无法还原网格，此时保留 `tab:` 证据锚点但页面不生成假表，`table_check.py` 记 `missing_table_pages`、`make_result.py` 记 `TABLE_MISSING` 到 failures/limits（有效稿仍保持 `status=ok`），不再以文本锚点冒充表绑定。
-- **公式不重排**：位图公式保留编号与原始位图区域，`kind=image`。
-- **中文 PDF 若字体无 ToUnicode**：抽取文本可能出现乱码或丢字符（例如下标 ₂ 丢失），此时数字核对会失败，
-  流水线按"数字不可回溯"降级，不会猜数。
+- **双栏按栏块排序**：`paper_index.py` 检测到双栏后，以全宽行切分栏带，带内先左栏自上而下再右栏自上而下，记录 `paper.layout_order=column_blocks` 与 `limits: TWO_COLUMN_COLUMN_BLOCK_ORDER`。不规则多栏、浮动图跨栏或表格跨栏仍可能需要人工目检，但不再按整页 `y→x` 交错读行。
+- **图件是页面裁剪，不是重绘**：优先提取 PDF 嵌入原图 bytes 与真实 bbox，否则按 drawing 实际 bbox 裁剪；会连带图内坐标轴标签；不可重绘的数据不生成新曲线。图注在下一页、或图为整页扫描件时可能 `missing`。
+- **表格只还原简单文本网格**：合并单元格/缺格、空单元格、多层表头、跨页续表均无法可靠还原；此时 `paper_index.py` 保留题注并标记 `kind=table_unsupported`，`make_result.py` 输出 `TABLE_UNSUPPORTED`（阻断，`status=partial`，`limits` 同步记录），不生成伪表。带 `tab:` 锚点却没有真实表格的页面记 `TABLE_MISSING`，同样是阻断项而非 `status=ok`。
+- **公式位图锚点**：位图公式按公式编号同一水平带裁剪原图，保存 `asset` 与 `equation_bbox`，生成 `eq:` 锚点并在证据页展示；公式文本不重排、不做 LaTeX 识别。裁剪区域为空时仅保留编号锚点并写明 note。
+- **中文 PDF 若字体无 ToUnicode**：抽取文本可能出现乱码或丢字符（例如下标 ₂ 丢失），此时数字核对会失败，流水线按“数字不可回溯”降级，不会猜数。
 
 ## 排版侧
 
-- 只支持 pptx 模板的标题/正文/图片占位符；模板用图形组合伪装成正文框时不识别，会走新建文本框的降级路径。
-- 字号阶梯固定 28→16；极端长要点会被截断（`BULLET_CLAMPED`），截断处不会切数字。
-- 页脚、图注用文本框写在固定位置，模板若已有页脚占位符也不会复用（当前版本只做文本框，记录 `FOOTER_TEXTBOX`）。
-- 16:9 以外比例按相对边距换算，未在 4:3 模板上做实机验证。
+- 支持 pptx 模板的标题/正文/图片占位符；模板用图形组合伪装成正文框时不识别，会走新建文本框的降级路径。
+- 字号阶梯 28→12pt；超长要点按分句拆条（`BULLET_SPLIT`）并重选字号，禁止用 `BULLET_CLAMPED` 截断丢字。拆条保留全部原文，不切断数字/单位 token。
+- 页脚、图注用文本框写在固定位置，模板若已有页脚占位符也不复用（记录 `FOOTER_TEXTBOX`）。
+- 16:9 与 4:3 模板均按实际 slide 宽高换算边距与双栏正文区，`result.json` 记 `deck_ratio` 与 `slide_size`；4:3 模板已用独立夹具实跑验证，不靠“相对边距换算”口头保证。
 
 ## 导出侧
 
-- PDF 依赖 PowerPoint COM 或 LibreOffice；两者都没有时 `pdf_path=null`，只有 pptx 可交付。
+- PDF 依赖 PowerPoint COM 或 LibreOffice；两者都没有时 `pdf_path="not_generated"`、`pdf_page_count=0`，只有 pptx 可交付，`limits` 记 `NO_RENDERER`。`renderer_is_stub=true` 的 fake_office_renderer 桩不算真实渲染证明：记 `RENDERER_STUB_UNVERIFIED` 与 `NO_REAL_RENDERER`，有效稿降为 `partial`，不把桩 PDF 记为交付 PDF。
 - PowerPoint 导出会做字体替换（模板字体不存在时）；`pdf_report.json` 记录实际字体名，但不自动回写模板。
-- 字体链已在真实 Linux（Debian，无 Microsoft YaHei，有 Noto/文泉驿）上跑通：选中 Noto Sans CJK SC，284 个汉字 cmap 全覆，PDF 825 汉字、8 页、实测溢出 0。把字体目录隔离到只剩 DejaVu 后整份英文降级，PDF 汉字 0、仍 8 页；不再用 `DECK_FONT_BLOCK` 模拟代替真机。
-- `section_coverage` 是章节级覆盖率（被引用的论证链章节 / 论证链章节总数），不是段落要点级；一节里有没有要点漏掉未逐条统计。
-- 实测溢出的安全区按 18pt（左右上）/ 8pt（页脚）计算；换模板边距时这个阈值要跟着调，否则会出现"页脚压线判溢出"的假阳性。
+- 字体链已在真实 Linux（Debian，无 Microsoft YaHei，有 Noto/文泉驿）上跑通：选中 Noto Sans CJK SC，PDF 8 页、实测溢出 0。把字体目录隔离到只剩 DejaVu 后整份英文降级，PDF 汉字 0、仍 8 页；不用 `DECK_FONT_BLOCK` 模拟代替真机。
+- `section_coverage` 是章节级覆盖率（被引用的论证链章节 / 论证链章节总数）；内容是否完整看要点级 `point_coverage`（阈值 0.9，阻断）。可评要点为 0 时 `point_coverage=null`、`evaluable=false`，不误报低覆盖。
+- 实测溢出的安全区按 18pt（左右上）/ 8pt（页脚）计算；换模板边距时这个阈值要跟着调，否则会出现“页脚压线判溢出”的假阳性。
 - 不做动画、切换、母版改色；这些属于人工后期。
 
 ## 规模与预算
@@ -34,6 +31,6 @@
 
 ## 未覆盖
 
-- 论文语言为英文时的要点长度控制未单独调参（截断阈值按中文字数设定）。
+- 论文语言为英文时的要点长度控制未单独调参（拆条阈值按中文字符宽度估算，英文走字符宽度测量）。
 - 参考文献页不进 PPT；致谢、作者简介不生成页面。
 - 不支持从 docx/LaTeX 源文件解析，只吃 PDF。

@@ -1,6 +1,6 @@
 # 提交说明
 
-提交包版号：v0.7.8
+提交包版号：v0.7.9
 
 包体：50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。
 
@@ -39,7 +39,7 @@ A 主用例为自建 10 页长文（不是公开文献）：论文 10 页、9 �
 
 短材料为自建 3 页材料：`status=ok`、`material.coverage_status=limited`、`page_count=2`、`planned_page_count=2`、`pdf_page_count=2`、`page_count_source="pptx"`、`preview_ok=true`、`evidence.evidence_page_coverage=0.0`、`material.evidence_pages=0`、`material.min_evidence_pages=3`、`material.text_chars=64`、`material.usable_sections=1`、`material.material_notes=["USABLE_SECTIONS_LT_2","TEXT_VOLUME_LT_800","EVIDENCE_PAGES_0_LT_MIN_3"]`；`failures` 含 `MATERIAL_LIMITED`，`limits` 含无图表提示与 `MATERIAL_LIMITED:USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3`；`coverage_semantics` 显示 `slot_fill_rate=1.0` 与 `coverage_status=limited` 分名分义且一致。2 页稿与 PDF 照常交付，材料限制只作诊断记录，不改主状态。
 
-稳健性（v0.7.8 真实运行，`selftest/run_selftest.py` 输出 `passed=32, failed=0, determinism=true`）：
+稳健性（v0.7.9 真实运行，`selftest/run_selftest.py` 输出 `passed=32, failed=0, determinism=true`）：
 
 - 实验型/综述型/理论型论文各跑三次，页数 8/7/7，结构快照一致。
 - 加密 PDF：`status=failed`、`PDF_ENCRYPTED`，0 页，不产出假 PPT。
@@ -48,8 +48,8 @@ A 主用例为自建 10 页长文（不是公开文献）：论文 10 页、9 �
 - 页数上限 4：`page_count=4`，未超限。
 - 3 页短材料：`MATERIAL_LIMITED` 写入 failures/limits，2 页稿照常交付、`status=ok`；自测独立短材料夹具对齐官方 `short_3p`，3 页输入产出 2 页稿与 2 页 PDF，`page_count_source="pptx"`，不再出现自测 1 页与官方 2 页的错配。
 - 页数语义：顶层 `page_count` = 最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`page_count_source ∈ {"pptx","pdf","none"}`；`planned_page_count` 单列计划页数，`pdf_page_count` 单列 PDF 实际页数。计划与最终不一致记 `PAGE_COUNT_PLAN_VARIANCE`，最终成稿与 PDF 不一致记 `PAGE_COUNT_MISMATCH`；自测包含“计划 8 页、实际 deck 7 页、source=pptx”的契约正向用例。
-- 页数偏差与表格缺失等辅助检查只写 failures/limits；只要有效稿或 PDF 已写出，主状态不因这些检查降级。
+- 状态阈值：`POINT_COVERAGE_MIN=0.9`；`NO_SECTION`、`POINT_COVERAGE_LOW`、`TABLE_MISSING`、`TABLE_UNSUPPORTED`、`RENDERER_STUB_UNVERIFIED` 为阻断项，有效稿存在时降为 `partial` 并同步 failures/limits；页数偏差（`PAGE_COUNT_MISMATCH`/`PAGE_COUNT_PLAN_VARIANCE`）与材料有限（`MATERIAL_LIMITED`）仍只记录不降级。
 - 表格正/负向：模板 11 页用例第 4 页生成 5 行 4 列真实表格；把该表格 shape 删除后重跑 `table_check.py`，退出码 5、`tables=0`、`missing_table_pages=[4]`（负向与正向断言都在自测第 9 项 `page_count:template_11p` 内，不新增文件、不新增 check 项）。
 
-未验证的部分也写清楚：双栏论文的阅读顺序只做近似、扫描件图注可能提不出图、4:3 模板未实机验证。
+未验证的部分也写清楚：不规则多栏/跨栏浮动图仍需人工目检、扫描件图注可能提不出图、位图公式不做 LaTeX 识别。双栏按栏块排序、4:3 模板、合并/跨页/多层表 `TABLE_UNSUPPORTED`、超长要点 `BULLET_SPLIT` 与公式位图锚点均已有外部夹具 3 次证据。
 这些都在 `LIMITS.md` 里，不用"应该能讲清"来凑。

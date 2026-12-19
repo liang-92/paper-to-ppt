@@ -38,7 +38,7 @@ LAYOUT_HINTS = {
     "picture_content": ["title and content", "标题和内容", "内容和标题", "正文"],
 }
 
-FONT_STEPS = [28, 26, 24, 22, 20, 18, 17, 16]
+FONT_STEPS = [28, 26, 24, 22, 20, 18, 17, 16, 15, 14, 13, 12]
 EMU = 12700
 
 # info 只记录模板归一化动作，warn 才影响页面状态
@@ -49,6 +49,7 @@ INFO_CODES = {
     "PICTURE_PLACEHOLDER_FILLED",
     "PICTURE_NO_PLACEHOLDER",
     "TABLE_INSERTED",
+    "BULLET_SPLIT",
 }
 
 TABLE_EN = {
@@ -279,22 +280,62 @@ def add_data_table(slide, table, left, top, width, max_height, theme, font_size=
     return nrows, ncols
 
 
-def clamp_bullets(measurer, bullets, size, width, max_lines=5):
-    """把超过五行的要点在分句处截断；正常版面由 choose_size 保证不溢出，五行为真正的长句保护。"""
-    out, changed = [], False
+def _hard_split_clause(measurer, text, size, width, max_lines):
+    """超长单句按可容纳字符数硬拆，优先标点且不切断数字/单位；不丢任何字符。"""
+    if measurer.lines_needed(text, size, width) <= max_lines:
+        return [text]
+    out = []
+    rest = text
+    while rest and measurer.lines_needed(rest, size, width) > max_lines:
+        lo, hi = 1, len(rest)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if measurer.lines_needed(rest[:mid], size, width) <= max_lines:
+                lo = mid
+            else:
+                hi = mid - 1
+        cut = max(1, lo)
+        for pos in range(cut, max(1, cut - 14), -1):
+            if rest[pos - 1] in "，；、,;：:。 ":
+                cut = pos
+                break
+        while cut > 1 and cut < len(rest) and (
+            (rest[cut - 1].isdigit() or rest[cut - 1] in ".%")
+            and (rest[cut].isdigit() or rest[cut] in ".%")
+        ):
+            cut -= 1
+        cut = max(1, cut)
+        out.append(rest[:cut])
+        rest = rest[cut:]
+    if rest:
+        out.append(rest)
+    return out
+
+
+def split_long_bullets(measurer, bullets, size, width, max_lines=5):
+    """超过五行的要点按分句拆成多条独立要点，而非截断丢弃后半句。"""
+    out, split_count = [], 0
     for bullet in bullets:
-        lines = measurer.wrap(bullet, size, width)
-        if len(lines) <= max_lines:
+        if measurer.lines_needed(bullet or " ", size, width) <= max_lines:
             out.append(bullet)
             continue
-        text = "".join(lines[:max_lines])
-        cut = max(text.rfind(c) for c in "，；、,;")
-        if cut > len(text) * 0.55:
-            text = text[:cut]
-        text = text.rstrip("，；、,;。 ")
-        out.append(text)
-        changed = True
-    return out, changed
+        segments = [p for p in re.split(r"(?<=[。！？；;!?，,、])", bullet) if p]
+        chunks, cur = [], ""
+        for seg in segments:
+            cand = cur + seg
+            if cur and measurer.lines_needed(cand, size, width) > max_lines:
+                chunks.append(cur)
+                cur = seg
+            else:
+                cur = cand
+        if cur:
+            chunks.append(cur)
+        pieces = []
+        for chunk in chunks:
+            pieces.extend(_hard_split_clause(measurer, chunk, size, width, max_lines))
+        out.extend(pieces)
+        split_count += max(0, len(pieces) - 1)
+    return out, split_count
 
 
 EN_ROLE = {
@@ -320,10 +361,10 @@ ROLE_CN = {
 def plan_text(plan):
     parts = []
     for page in plan.get("pages", []):
-        parts.extend([page.get("title", ""), page.get("claim", "")])
-        parts.extend(page.get("bullets", []))
+        parts.extend([page.get("title") or "", page.get("claim") or ""])
+        parts.extend(str(b or "") for b in (page.get("bullets") or []))
         figure = page.get("figure") or {}
-        parts.append(figure.get("caption", ""))
+        parts.append(figure.get("caption") or "")
     return " ".join(parts)
 
 
@@ -394,8 +435,13 @@ def english_only(plan, index):
             if v:
                 fig_objs.append(v)
         for figure in fig_objs:
-            kind = "Fig." if figure.get("kind") == "fig" else "Table"
-            figure["caption"] = "%s %s (paper p.%s)" % (kind, figure.get("number"), figure.get("page"))
+            vk = figure.get("kind")
+            if vk == "eq":
+                figure["caption"] = "Eq. (%s) (paper p.%s)" % (figure.get("number"), figure.get("page"))
+            elif vk == "fig":
+                figure["caption"] = "Fig. %s (paper p.%s)" % (figure.get("number"), figure.get("page"))
+            else:
+                figure["caption"] = "Table %s (paper p.%s)" % (figure.get("number"), figure.get("page"))
         done_tabs = set()
         for figure in fig_objs:
             if figure.get("kind") == "tab":
@@ -437,6 +483,13 @@ def build(case, work, out_path):
 
     slide_w = prs.slide_width / EMU
     slide_h = prs.slide_height / EMU
+    ratio_value = slide_w / slide_h if slide_h else 0
+    if abs(ratio_value - 4.0 / 3.0) <= 0.06:
+        slide_ratio = "4:3"
+    elif abs(ratio_value - 16.0 / 9.0) <= 0.06:
+        slide_ratio = "16:9"
+    else:
+        slide_ratio = "custom"
     margin = 46.0
     measurer = TextMeasurer(typo.get("font_file"))
     deviations = []
@@ -446,6 +499,8 @@ def build(case, work, out_path):
         layout = find_layout(prs, page["layout"])
         slide = prs.slides.add_slide(layout)
         page_dev = []
+        shown = list(page.get("bullets", []))
+        split_count = 0
 
         title_ph = placeholder_by_type(slide, [PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE])
         body_ph = placeholder_by_type(slide, [PP_PLACEHOLDER.BODY, PP_PLACEHOLDER.OBJECT, PP_PLACEHOLDER.SUBTITLE])
@@ -519,23 +574,22 @@ def build(case, work, out_path):
             else:
                 text_w = slide_w - 2 * margin
 
+            body_width = max(24.0, text_w - 14.4)
+            size_used, _ = choose_size(measurer, page["bullets"], body_width, max(18.0, body_h - 14.4))
+            shown, split_count = split_long_bullets(measurer, page["bullets"], size_used, body_width)
+            if split_count:
+                size_used, _ = choose_size(measurer, shown, body_width, max(18.0, body_h - 14.4))
             if body_ph is not None:
                 place(body_ph, margin, top, text_w, body_h)
-                size_used, _ = choose_size(measurer, page["bullets"], max(24.0, text_w - 14.4), max(18.0, body_h - 14.4))
-                shown, clamped = clamp_bullets(measurer, page["bullets"], size_used, max(24.0, text_w - 14.4))
                 fill_lines(body_ph, shown, theme["minor"], size_used)
                 page_dev.append("BODY_BOX_RESIZED")
-                if clamped:
-                    page_dev.append("BULLET_CLAMPED")
             else:
-                size_used, _ = choose_size(measurer, page["bullets"], max(24.0, text_w - 14.4), max(18.0, body_h - 14.4))
-                shown, clamped = clamp_bullets(measurer, page["bullets"], size_used, max(24.0, text_w - 14.4))
                 box = slide.shapes.add_textbox(pt(margin), pt(top), pt(text_w), pt(body_h))
                 box.name = "T_body_fallback"
                 fill_lines(box, shown, theme["minor"], size_used)
                 page_dev.append("BODY_PLACEHOLDER_MISSING")
-                if clamped:
-                    page_dev.append("BULLET_CLAMPED")
+            if split_count:
+                page_dev.append("BULLET_SPLIT")
 
             for pvis, passet in pic_items:
                 left, pic_top, pw, ph = fit_picture(*pic_area, str(passet))
@@ -555,7 +609,13 @@ def build(case, work, out_path):
                 page_dev.append("TABLE_INSERTED")
 
             if visuals and (has_pic or has_table):
-                caps = [norm_space(v.get("caption") or "") for v in visuals if norm_space(v.get("caption") or "")]
+                caps = []
+                for v in visuals:
+                    c = norm_space(v.get("caption") or "")
+                    if not c and v.get("kind") == "eq":
+                        c = ("Eq. (%s)" if english_fallback else "式 (%s)") % v.get("number")
+                    if c:
+                        caps.append(c)
                 if caps:
                     cap = slide.shapes.add_textbox(pt(margin), pt(slide_h - 82), pt(slide_w - 2 * margin), pt(24))
                     cap.name = "T_caption"
@@ -614,6 +674,8 @@ def build(case, work, out_path):
                 "layout": layout.name,
                 "body_size": size_used,
                 "bullets": len(page["bullets"]),
+                "rendered_bullets": len(shown),
+                "bullet_split": bool(split_count),
                 "has_picture": has_pic,
                 "has_table": has_table,
                 "table": page_table,
@@ -639,7 +701,7 @@ def build(case, work, out_path):
         "source_cjk": sum((r.get("source_cjk") or 0) for r in report) if english_fallback else None,
         "assert_ok": (sum((r.get("notes_cjk") or 0) for r in report) == sum((r.get("source_cjk") or 0) for r in report)) if english_fallback else None,
     }
-    write_json(work / "build_report.json", {"pages": report, "integrity": integrity, "theme": theme, "typography": typo, "english_only": english_fallback, "slide": [slide_w, slide_h], "pptx": str(out_path), "template_slides_removed": template_slides_removed})
+    write_json(work / "build_report.json", {"pages": report, "integrity": integrity, "theme": theme, "typography": typo, "english_only": english_fallback, "slide": [slide_w, slide_h], "slide_ratio": slide_ratio, "ratio_value": round(ratio_value, 4), "pptx": str(out_path), "template_slides_removed": template_slides_removed})
     print(
         json.dumps(
             {

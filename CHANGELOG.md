@@ -1,3 +1,14 @@
+## v1.13.0 / 提交包 v0.7.9（状态一致性与边界显式化；独立断言与 non-agent 增益声明）
+
+包体：50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。
+
+- 状态语义统一：`make_result.py` 定义 `POINT_COVERAGE_MIN=0.9`；`NO_SECTION`、`POINT_COVERAGE_LOW`、`TABLE_MISSING`、`TABLE_UNSUPPORTED` 与 `RENDERER_STUB_UNVERIFIED` 进入阻断项，有效稿存在时 `status=partial` 且 `failures`/`limits` 同步记录；可评要点为 0 时 `point_coverage=null`、`evaluable=false`，不误报低覆盖；`LIMITS.md` 与 `SKILL.md` 对 `TABLE_MISSING` 是否降级口径统一为阻断（partial）。
+- 解析边界：双栏按栏块排序（`layout_order=column_blocks`、`TWO_COLUMN_COLUMN_BLOCK_ORDER`）；合并单元格/缺格、空单元格、多层表头与跨页续表标 `TABLE_UNSUPPORTED`（`kind=table_unsupported`，不伪造表格）；公式位图按编号同带裁剪并绑定 `eq:` 锚点与 asset 哈希。
+- 排版边界：超长要点按分句拆条（`BULLET_SPLIT`）并重选字号，不再用 `BULLET_CLAMPED` 截断丢字；按模板实际宽高识别 4:3/16:9，4:3 模板已用独立夹具实跑；公式无 caption 时生成“式 (N)”锚点。
+- 渲染器边界：`fake_office_renderer` 桩渲染不冒充真实证明，`renderer_is_stub=true`、`RENDERER_STUB_UNVERIFIED`、`limits` 记 `NO_REAL_RENDERER`，有效稿降 `partial` 且 PDF 路径走 `not_generated`。
+- 证据与增益：新增不 import 生成器的独立断言集（核对 evidence_map、数字、图号与备注、当前运行目录）；`gain_report.json` 显式标 `arm="non-agent"`/`real_agent_arm=false`，说明增益 0 因缺真实双 Agent 臂；新增 `github_research.md` 记录公开项目结构对照（只学结构与思路，不复制代码/文字或分数）。
+- 版本与文档：`SKILL.md` 压至 6042 B（≤7500 B），README/SUBMISSION/USAGE/LIMITS/references/examples 同步 v0.7.9；旧冻结包、旧证据与评分器未改动。
+
 ## v1.12.0 / 提交包 v0.7.8（失败出口契约修复：非 null 占位、artifacts 去悬空、守卫查 null）
 
 包体：50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。

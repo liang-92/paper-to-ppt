@@ -70,6 +70,39 @@ def join_parts(lines):
     return text
 
 
+def order_two_column(lines, page_width):
+    """双栏按栏块排序：全宽行切分栏带，栏带内先左栏自上而下，再右栏自上而下。"""
+    if not lines:
+        return []
+    mid = page_width / 2.0
+    ordered, band = [], []
+
+    def flush():
+        if not band:
+            return
+        band.sort(
+            key=lambda l: (
+                1 if ((l["bbox"][0] + l["bbox"][2]) / 2.0) >= mid else 0,
+                round(l["bbox"][1], 1),
+                l["bbox"][0],
+            )
+        )
+        ordered.extend(band)
+        band.clear()
+
+    for line in sorted(lines, key=lambda l: (round(l["bbox"][1], 1), l["bbox"][0])):
+        x0, _, x1, _ = line["bbox"]
+        width = x1 - x0
+        full_width = width >= page_width * 0.52 or (x0 < page_width * 0.22 and x1 > page_width * 0.78)
+        if full_width:
+            flush()
+            ordered.append(line)
+        else:
+            band.append(line)
+    flush()
+    return ordered
+
+
 def line_objects(page):
     out = []
     data = page.get_text("dict")
@@ -193,8 +226,8 @@ def crop_asset(page, rect, assets_dir, name, dpi):
     return path
 
 
-def collect_page(page, base):
-    lines = line_objects(page)
+def collect_page(page, base, lines=None):
+    lines = lines if lines is not None else line_objects(page)
     figures, tables, equations = [], [], []
     consumed = set()
 
@@ -241,10 +274,27 @@ def collect_page(page, base):
     return lines, figures, tables, equations, consumed
 
 
+def table_text_grid_reasons(grid, raw_counts):
+    """结构启发式：合并/缺格、空单元格、多层表头均视为文本网格无法可靠还原。"""
+    reasons = []
+    ncol = len(grid[0]) if grid else 0
+    if any(c != ncol for c in raw_counts or []):
+        reasons.append("ROW_CELL_COUNT_MISMATCH_OR_MERGED_CELL")
+    if any(not norm_space(str(v)) for row in (grid[1:] if len(grid) > 1 else []) for v in row):
+        reasons.append("EMPTY_CELL_OR_MERGED_SPAN")
+    if len(grid) >= 3:
+        first = all(not re.search(r"\d", str(c)) for c in grid[0])
+        second = all(not re.search(r"\d", str(c)) for c in grid[1])
+        if first and second and ncol >= 2:
+            reasons.append("MULTI_LEVEL_HEADER")
+    return reasons
+
+
 def parse_table_grid(lines, caption_line):
     """从表注相邻的多列文本行还原表格网格：同一水平带 >=2 个单元格成行，连续多列行成表。
 
     仅处理文本层可还原的简单表格；返回 None 时调用方退回 text_region 记录并降级处理。
+    合并单元格、缺格或多层表头会在 unsupported_reasons 标记，由调用方输出 TABLE_UNSUPPORTED。
     """
     cap = caption_line["bbox"]
     cand = []
@@ -323,6 +373,7 @@ def parse_table_grid(lines, caption_line):
         return None
     grid = []
     used = []
+    raw_counts = [len(row["cells"]) for row in block]
     for row in block:
         vals = [""] * ncol
         for cell in sorted(row["cells"], key=lambda c: c["bbox"][0]):
@@ -343,6 +394,8 @@ def parse_table_grid(lines, caption_line):
         "col_count": ncol,
         "bbox": [round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)],
         "grid_lines": used,
+        "raw_row_counts": raw_counts,
+        "unsupported_reasons": table_text_grid_reasons(grid, raw_counts),
     }
 
 
@@ -411,8 +464,12 @@ def main():
 
     all_lines = []
     per_page = {}
+    two_column_pages = []
     for page in doc:
         lines = line_objects(page)
+        if detect_layout(lines, page.rect.width) == "two_column":
+            lines = order_two_column(lines, page.rect.width)
+            two_column_pages.append(page.number + 1)
         per_page[page.number + 1] = lines
         all_lines.extend(lines)
 
@@ -430,6 +487,11 @@ def main():
     index["paper"]["layout"] = detect_layout(
         [l for l in per_page.get(1, []) if abs(l["size"] - base) < 0.6], doc[0].rect.width
     )
+    if two_column_pages and index["paper"]["layout"] != "two_column":
+        index["paper"]["layout"] = "two_column"
+    index["paper"]["layout_order"] = "column_blocks" if two_column_pages else "reading_order"
+    index["paper"]["two_column_pages"] = two_column_pages
+    index["paper"]["two_column_sort"] = "column_blocks_full_width_separators" if two_column_pages else None
 
     # 首页页眉区：大字号标题与作者行，不参与章节识别
     front_idx = set()
@@ -447,7 +509,7 @@ def main():
     counters = {"fig": 0, "tab": 0, "eq": 0}
     for pno in range(1, doc.page_count + 1):
         page = doc[pno - 1]
-        lines, figs, tabs, eqs, consumed = collect_page(page, base)
+        lines, figs, tabs, eqs, consumed = collect_page(page, base, per_page.get(pno))
         if pno == 1:
             consumed = set(consumed) | front_idx
 
@@ -587,6 +649,14 @@ def main():
             if not grid and not str(region_text or "").strip():
                 # 只有题注句式“表 2 汇总了…”而无表格区域/数据，属误识别题注，不作为表锚点
                 continue
+            reasons = list((grid or {}).get("unsupported_reasons") or [])
+            if reasons:
+                kind = "table_unsupported"
+                columns, rows = [], []
+            else:
+                kind = "text_grid" if grid else "text_region"
+                columns = grid["columns"] if grid else []
+                rows = grid["rows"] if grid else []
             index["tables"].append(
                 {
                     "id": aid,
@@ -596,27 +666,81 @@ def main():
                     "bbox": [round(v, 1) for v in line["bbox"]],
                     "text": (grid_text or region_text)[:1200],
                     "context": context,
-                    "kind": "text_grid" if grid else "text_region",
-                    "columns": grid["columns"] if grid else [],
-                    "rows": grid["rows"] if grid else [],
+                    "kind": kind,
+                    "columns": columns,
+                    "rows": rows,
                     "grid_bbox": grid["bbox"] if grid else None,
+                    "unsupported_reasons": reasons,
+                    "source_row_counts": (grid or {}).get("raw_row_counts") or [],
                 }
             )
+            if reasons:
+                index["failures"].append(
+                    {
+                        "code": "TABLE_UNSUPPORTED",
+                        "detail": "%s 第%d页：%s" % (aid, pno, ",".join(reasons)),
+                    }
+                )
             if section is not None:
                 section["text"] = smart_append(section["text"], item["caption"])
 
         for item in eqs:
             counters["eq"] += 1
             line = item["line"]
+            aid = "eq:%s" % item["number"]
+            eq_asset = None
+            eq_bbox = None
+            eq_note = ""
+            eq_context = ""
+            if item.get("image"):
+                nb = line["bbox"]
+                band = pymupdf.Rect(page.rect.x0 + 36, nb[1] - 24, max(page.rect.x0 + 80, nb[0] - 4), nb[3] + 24)
+                hits = []
+                for d in page.get_drawings():
+                    rr = d.get("rect")
+                    if rr is None:
+                        continue
+                    rr = pymupdf.Rect(rr)
+                    if rr.is_empty and rr.width < 0.5 and rr.height < 0.5:
+                        continue
+                    inter = rr & band
+                    if not inter.is_empty and inter.width >= 2 and inter.height >= 2:
+                        hits.append(inter)
+                for img in page.get_images(full=True):
+                    try:
+                        for ir in page.get_image_rects(img[0]):
+                            rr = pymupdf.Rect(ir)
+                            inter = rr & band
+                            if not inter.is_empty and inter.width >= 8 and inter.height >= 8:
+                                hits.append(inter)
+                    except Exception:
+                        continue
+                if hits:
+                    u = pymupdf.Rect(min(r.x0 for r in hits), min(r.y0 for r in hits), max(r.x1 for r in hits), max(r.y1 for r in hits))
+                    u = pymupdf.Rect(u.x0 - 3, u.y0 - 3, u.x1 + 3, u.y1 + 3) & page.rect
+                else:
+                    u = band
+                eq_asset = crop_asset(page, u, assets, "eq_%s_p%d.png" % (item["number"].replace(".", "-"), pno), args.dpi)
+                if eq_asset is not None:
+                    eq_bbox = [round(u.x0, 1), round(u.y0, 1), round(u.x1, 1), round(u.y1, 1)]
+                    eq_note = "公式为位图，裁剪保留原图并绑定 eq:%s 锚点，未重排公式" % item["number"]
+                else:
+                    eq_note = "公式为位图但裁剪区域为空，仅保留编号锚点"
+            nearby = [l for l in body if abs((l["bbox"][1] + l["bbox"][3]) / 2.0 - (line["bbox"][1] + line["bbox"][3]) / 2.0) <= 90]
+            eq_context = join_parts(nearby[:3])[:400]
             index["equations"].append(
                 {
-                    "id": "eq:%s" % item["number"],
+                    "id": aid,
                     "number": item["number"],
                     "page": pno,
-                    "text": item["text"],
+                    "text": item["text"] or eq_context or ("式 (%s)" % item["number"]),
+                    "context": eq_context,
                     "bbox": [round(v, 1) for v in line["bbox"]],
+                    "equation_bbox": eq_bbox,
+                    "asset": common.rel_posix(eq_asset, work) if eq_asset else None,
+                    "asset_sha256": sha256_file(eq_asset) if eq_asset else None,
                     "kind": "image" if item.get("image") else "text",
-                    "note": "公式为位图，保留编号，未重排" if item.get("image") else "",
+                    "note": eq_note or ("公式为文本层，保留编号与上下文" if not item.get("image") else ""),
                 }
             )
 
@@ -641,6 +765,39 @@ def main():
                 index["sections"].append(section)
             elif section is not None:
                 section["text"] = smart_append(section["text"], line["text"])
+
+    # 跨页表：下一页顶部重复表头/出现“续表”时，标记 TABLE_UNSUPPORTED，不把半张表当完整表。
+    for tab in index["tables"]:
+        pno = tab.get("page") or 0
+        if pno < 1 or pno >= doc.page_count:
+            continue
+        nxt = per_page.get(pno + 1, [])
+        page_h = doc[pno - 1].rect.height
+        top = [l for l in nxt if l["bbox"][1] < page_h * 0.42]
+        if len(top) < 3:
+            continue
+        headers = [norm_space(c) for c in (tab.get("columns") or []) if norm_space(c)]
+        header_hits = bool(headers) and sum(1 for h in headers[:2] if any(h in norm_space(l["text"]) for l in top)) >= min(2, len(headers))
+        row_ys = {round(l["bbox"][1] / 4.0) for l in top if l.get("size", 0) >= base * 0.82}
+        continued_caption = any(
+            ("续表" in l["text"]) or re.search(r"(Table|表)\s*%s\b.*(continued|续)" % re.escape(str(tab.get("number") or "")), l["text"], re.I)
+            for l in nxt[:16]
+        )
+        if continued_caption or (header_hits and len(row_ys) >= 2):
+            reasons = tab.setdefault("unsupported_reasons", [])
+            was_unsupported = tab.get("kind") == "table_unsupported"
+            if "CROSS_PAGE_TABLE" not in reasons:
+                reasons.append("CROSS_PAGE_TABLE")
+            tab["kind"] = "table_unsupported"
+            tab["columns"] = []
+            tab["rows"] = []
+            if not was_unsupported:
+                index["failures"].append(
+                    {
+                        "code": "TABLE_UNSUPPORTED",
+                        "detail": "%s 第%d–%d页：CROSS_PAGE_TABLE" % (tab.get("id"), pno, pno + 1),
+                    }
+                )
 
     # 章节正文压缩空格，生成 anchor 表
     for sec in index["sections"]:
@@ -684,7 +841,10 @@ def main():
             "kind": "equation",
             "title": "式 (%s)" % eq["number"],
             "page": eq["page"],
-            "text": eq["text"],
+            "text": ((eq.get("context") or "") + " " + (eq.get("text") or "式 (%s)" % eq["number"])).strip()[:1200],
+            "context": eq.get("context") or "",
+            "asset": eq.get("asset"),
+            "equation_bbox": eq.get("equation_bbox"),
         }
 
     if not index["sections"]:

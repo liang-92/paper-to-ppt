@@ -38,3 +38,9 @@
   `page_plan.json` 中 `dropped_bullets` 记录被去重丢弃的句子数。
 - **边界**：要点是抽取式而非生成式，遇到论文只给结论不给中间句时，页面会显得"原料不足"；
   这是刻意选择——宁少写，不编造。
+
+## v0.7.9 更新
+
+- 双栏栏块排序（`paper_index.py` 将排序后的 per_page lines 传入 `collect_page`）、合并/缺格/多层/跨页表 `TABLE_UNSUPPORTED`、超长要点 `BULLET_SPLIT`、4:3 模板、公式位图锚点与 stub 渲染降级。
+- 独立证据与断言：`evidence/v079_v078/` 下外部夹具各 3 次运行，`independent_assertions.py` 不 import 生成器独立核对 evidence_map/数字/图号/备注与当前运行目录。
+- `gain_report.json` 标 `arm="non-agent"`、`real_agent_arm=false`，不把脚本基线写成 Agent 臂。

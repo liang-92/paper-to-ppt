@@ -3,7 +3,7 @@
 把学术论文 PDF 转成**可放映、可编辑、可回溯**的学术汇报稿。输入一篇论文和一个模板，
 输出 pptx + PDF + 页级证据映射 + 结构快照，每页都能回指论文的图、表、章节与页码。
 
-包体：v0.7.8，50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。根目录 `gain_report.json` 为 naive 摘要贴页基线 vs 技能路径的对照（含原始逐页文本/快照与指标）。
+包体：v0.7.9，50 个文本文件；包内未压缩总字节以包根 `compliance_check.py` 实测为准。根目录 `gain_report.json` 为 naive 摘要贴页基线 vs 技能路径的对照（含原始逐页文本/快照与指标）。
 
 ## 目录结构
 
@@ -36,7 +36,7 @@ python scripts/contract_guard.py --case examples/case_experimental.json --result
 ```
 
 依赖：Python 3.10+、`pymupdf`、`python-pptx`、`Pillow`；导出 PDF 需要 PowerPoint（Windows COM）或 LibreOffice。
-没有渲染器时流水线仍产出 pptx 与合法 `result.json`，只是 `pdf_path=null`、`limits` 记 `NO_RENDERER`。
+没有渲染器时流水线仍产出 pptx 与合法 `result.json`，`pdf_path="not_generated"`、`pdf_page_count=0`、`limits` 记 `NO_RENDERER`；桩渲染（fake_office_renderer）记 `RENDERER_STUB_UNVERIFIED` 并降为 `partial`。
 
 ## 三条硬规则
 
@@ -44,12 +44,12 @@ python scripts/contract_guard.py --case examples/case_experimental.json --result
 2. 数字只搬不算：页面数字必须出现在锚点原文里，单位随数字一起比对。
 3. 模板只读：只写占位符，占位符不足时按同一套边距规则新排并记录偏差，绝不改母版。
 
-## 验证过的结果（v0.7.8）
+## 验证过的结果（v0.7.9）
 
 - 自建 10 页长文（9 章、2 图 1 表）→ 8 页 `status=ok`，PDF 实际 8 页，11 页模板全部删除，`preview_ok=true`；第 5 页表 1 为真实 `python-pptx` 表格（3 行 2 列），`table_check.json` 记 `tables=1`、`missing_table_pages=[]`、`ok=true`。
 - 表格负向：删掉 deck 里的表格 shape 后 `table_check.py` 返回 5 并报 `missing_table_pages=[4]`（模板 11 页用例）；`source_trace` 对 `tab:` 锚点要求 `table_rendered=true`，无表不算绑定。
-- 自测 `selftest/run_selftest.py` 输出 `{"passed": 32, "failed": 0, "determinism": true}`（完整模式）。
-- 自建 3 页短材料 → `status=ok`、`material.coverage_status=limited`、`failures` 含 `MATERIAL_LIMITED`，2 页稿与 2 页 PDF 照常交付，材料限制只作记录；短材料自测夹具与官方 `short_3p` 对齐，同样 3 页输入产出 2 页稿（`page_count=planned_page_count=pdf_page_count=2`、`page_count_source="pptx"`）。
+- 自测 `selftest/run_selftest.py` 输出 `{"passed": 32, "failed": 0, "determinism": true}`（完整模式）；新增双栏栏块排序、合并/跨页/多层表 `TABLE_UNSUPPORTED`、超长要点 `BULLET_SPLIT`、4:3 模板、公式位图锚点与渲染器 stub 边界在独立证据目录各跑 3 次。
+- 自建 3 页短材料 → `status=ok`、`material.coverage_status=limited`、`failures` 含 `MATERIAL_LIMITED`，2 页稿与 2 页 PDF 照常交付；材料有限只作诊断记录，`NO_SECTION`/`POINT_COVERAGE_LOW`（阈值 0.9）等论证覆盖阻断才降 `partial`。
 - 页数语义（对齐官方契约）：顶层 `page_count` = 最终成稿实际页数（PPTX 实际页数；仅 PDF 时取 PDF 页数；无输出为 0），`page_count_source ∈ {pptx,pdf,none}`；`planned_page_count` 单列计划页数，`pdf_page_count` 单列 PDF 实际页数；计划与最终不一致记 `PAGE_COUNT_PLAN_VARIANCE`，最终成稿与 PDF 不一致记 `PAGE_COUNT_MISMATCH`。
 - 叙事与证据：`narrative` 输出主线/角色链/清晰度，`notes_audit` 校验备注与正文 12-gram 不重复，`template_audit` 汇总占位符偏差，`source_trace` 与 `figure_ref_audit` 校验图表编号/引用/论文页码锚点，`coverage_semantics` 区分材料充分性与槽位/要点覆盖。
 - 三个模拟论文（实验型/综述型/理论型）各跑三次，结构快照哈希一致（`determinism: true`）。

@@ -93,3 +93,12 @@
 | D1-49 | P0 | `c7b-b1-encrypted` / `c7b-b2-notext` 的 `pptx_path`、`pdf_path`、`pdf_page_count` 三键存在但值为 null，平台按缺失处理，每例 3 项 `MISSING_REQUIRED`，契约门禁 FAIL | 第二轮本地严格复测 | `run_pipeline.py` 的 `abort_result` 写 `not_generated` 哨兵、`pdf_page_count=0`、`page_count=0`、`planned_page_count=0`、`page_count_source="none"`、`pages=[]`、`limits` 含 `PIPELINE_ABORTED` 与 `no_deck_generated:<CODE>`；`make_result.py` 同步非 null 取值 | b1/b2 各 3 次：13/13 必填非 null、契约 0 违规、输出无 pptx/pdf |
 | D1-50 | P1 | `artifacts.paper_index` 固定指向 `/app/output/paper_index.json`，失败出口未生成该文件，属悬空引用 | 第二轮本地严格复测 | 新增 `existing_artifacts()` 只收真实文件；无产物时 `artifacts={}` 并记 `NO_ARTIFACTS_GENERATED`，部分产物记 `ARTIFACTS_PARTIAL:<keys>` | b1/b2 的 artifacts 只剩真实 `paper_index.json`，守卫 artifacts 检查 0 违规 |
 | D1-51 | P1 | `contract_guard.py` 只查 required_fields 键是否存在，不查 null，也没有类型断言，拦不住本次缺陷；`PLAN_FAILED` 分支未跑守卫 | 根因复核 | 增加 `required_fields_non_null`、`FIELD_TYPES` 类型断言（int 拒绝 bool）、`not_generated` 哨兵语义、`artifacts` 禁哨兵；`PLAN_FAILED` 补跑守卫并按结果返回退出码 | 旧 v0.7.6 结果喂新守卫 rc=1（3 项 null 被拦）；v0.7.8 结果 rc=0 |
+
+## 第十一轮（v0.7.9 状态一致性与边界显式化）
+
+| 编号 | 级别 | 缺陷 | 根因 | 修法 |
+| --- | --- | --- | --- | --- |
+| D1-52 | P0 | c7b-p3-three-short 为 status=ok 但含 NO_SECTION、POINT_COVERAGE_LOW=0.0；c7b-p2-five status=ok 含 POINT_COVERAGE_LOW=0.727 | 阻断码白名单未覆盖覆盖类 failure，阈值未集中定义 | `make_result.py` 定义 `POINT_COVERAGE_MIN=0.9`，覆盖类失败进入阻断并同步 limits；0 可评要点记 null/evaluable=false |
+| D1-53 | P1 | LIMITS 说 TABLE_MISSING 阻断 partial，SKILL 说只记录不降级 | 两份文档口径分叉 | 统一为阻断项（partial），同步 evidence-spec/USAGE/SUBMISSION |
+| D1-54 | P1 | 双栏整页 y→x 交错读行；合并/跨页/多层表被当简单网格；长要点截断 | 解析与排版启发式只覆盖单栏简单表 | `paper_index.py` 栏块排序、`TABLE_UNSUPPORTED`、跨页表；`deck_build.py` `BULLET_SPLIT` |
+| D1-55 | P1 | fake_office_renderer 桩被记为导出成功；4:3 模板未验证 | 渲染器探测未区分 stub，尺寸换算未落测试 | `make_result.py` 检 `renderer_is_stub` 降 partial 并写哨兵；4:3 外置夹具 3 次实跑 |

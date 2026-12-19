@@ -319,6 +319,10 @@ def _section_for_item(index, item, kind=None):
     kind = kind or ("table" if str(item.get("id") or "").startswith("tab:") else "figure")
     best = None
     ctx = norm_space(item.get("context") or "")
+    if kind == "equation":
+        same_page = [sec for sec in index.get("sections", []) if sec.get("page") == item.get("page")]
+        if same_page:
+            return same_page[-1]
     for sec in index.get("sections", []):
         text = norm_space(sec.get("text") or "")
         if cap and cap in text:
@@ -350,12 +354,20 @@ def table_caption_hit(text, cap):
 
 
 def _visual_dict(item, kind):
-    vk = "tab" if kind in ("table", "tab") or str(item.get("id") or "").startswith("tab:") else "fig"
+    if kind in ("table", "tab") or str(item.get("id") or "").startswith("tab:"):
+        vk = "tab"
+    elif kind == "equation" or str(item.get("id") or "").startswith("eq:"):
+        vk = "eq"
+    else:
+        vk = "fig"
+    cap = item.get("caption")
+    if vk == "eq" and not cap and item.get("number"):
+        cap = "式 (%s)" % item.get("number")
     return {
         "anchor_id": item.get("id"),
         "kind": vk,
         "number": item.get("number"),
-        "caption": item.get("caption"),
+        "caption": cap,
         "page": item.get("page"),
         "asset": item.get("asset"),
     }
@@ -378,7 +390,13 @@ def _make_visual_page(index, item, kind, used_summaries, pos):
         if ctx and any(norm_space(c) and norm_space(c) in ot for c in split_sentences(ctx)[:2]):
             anchor_ids.append(other.get("id"))
     sec_title = sec.get("title") if sec else ""
-    raw_title = "%s · %s %s" % (sec_title or ("关键证据" if kind == "figure" else "数据证据"), item.get("title") or "", item.get("caption") or "")
+    if kind == "equation":
+        fallback_title = "公式"
+        item_label = "式 (%s)" % item.get("number")
+    else:
+        fallback_title = "关键证据" if kind == "figure" else "数据证据"
+        item_label = item.get("title") or ""
+    raw_title = "%s · %s %s" % (sec_title or fallback_title, item_label, item.get("caption") or "")
     title = norm_space(raw_title)
     if len(title) > 46:
         title = title[:46].rstrip("，；。、,;：: ")
@@ -469,8 +487,13 @@ def _all_visuals(index):
         if f.get("asset") or f.get("kind") != "missing":
             visuals.append((f, "figure"))
     for t in index.get("tables", []):
+        if t.get("kind") == "table_unsupported":
+            continue
         if t.get("columns") and t.get("rows"):
             visuals.append((t, "table"))
+    for eq in index.get("equations", []):
+        if eq.get("asset") and eq.get("kind") == "image":
+            visuals.append((eq, "equation"))
     visuals.sort(key=lambda it: (int(it[0].get("page") or 99), str(it[0].get("number") or "")))
     return visuals
 
@@ -1094,7 +1117,17 @@ def ensure_point_coverage(pages, index):
     for section_id, items in by_section.items():
         candidates = [p for p in pages if section_id in p.get("anchor_ids", [])]
         if not candidates:
-            continue
+            # 页数受限时某主线章节（典型是讨论）没有独立页：挂到结论页或最后一个非封面页，
+            # 补上章节锚点与要点，避免章节/要点覆盖在页数压缩后静默漏掉。
+            host = next((p for p in reversed(pages) if p.get("role") == "conclusion"), None)
+            if host is None:
+                host = next((p for p in reversed(pages) if p.get("role") != "cover"), None)
+            if host is None:
+                continue
+            host.setdefault("anchor_ids", []).append(section_id)
+            if host.get("role") == "conclusion" and "讨论" not in (host.get("title") or "") and len(host.get("title") or "") <= 38:
+                host["title"] = "讨论与" + (host.get("title") or "结论")
+            candidates = [host]
         texts = {p["index"]: " ".join([p.get("title", ""), p.get("claim", "")] + p.get("bullets", [])) for p in candidates}
         missing = [item for item in items if not any(point_hit(item["point"], text)[0] for text in texts.values())]
         if not missing:
