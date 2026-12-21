@@ -43,10 +43,10 @@ SCHEMATIC_RE = re.compile(r"(示意|流程|路线|架构|框架|方案|装置图
 
 
 def trim_clause(text, limit):
-    """在分句处截断，且不切断数字/单位。"""
+    """在分句处截断，且不切断数字/单位；不在标题/要点尾部保留悬空逗号等软标点。"""
     text = norm_space(text)
     if len(text) <= limit:
-        return text
+        return text.rstrip("，,；;：:、")
     cut = text[: limit + 1]
     best = -1
     for sep in ("，", "；", "、", ",", ";", "："):
@@ -58,7 +58,27 @@ def trim_clause(text, limit):
         m = re.search(r"\d+(?:\.\d+)?[^\d]*$", candidate)
         if m and m.start() > limit * 0.4:
             candidate = candidate[: m.start()]
-    return candidate.rstrip("，；、,;： ")
+    return candidate.rstrip("，,；;、：: ")
+
+
+def bullet_key(text):
+    """去重比较键：忽略空白与大小写差异，用于合并 PDF 提取造成的同句变体。"""
+    return re.sub(r"\s+", "", norm_space(text or "")).lower()
+
+
+def dedup_bullets(bullets):
+    """按归一化文本去重，保留首次出现顺序。"""
+    out, keys = [], set()
+    for bullet in bullets or []:
+        key = bullet_key(bullet)
+        if not key or key in keys:
+            continue
+        out.append(bullet)
+        keys.add(key)
+    return out
+
+
+DIRECTION_WORDS = ("提高", "降低", "增加", "减少", "优于", "低于", "高于", "达到", "仅", "约", "显著", "相比", "较")
 
 
 DIRECTION_WORDS = ("提高", "降低", "增加", "减少", "优于", "低于", "高于", "达到", "仅", "约", "显著", "相比", "较")
@@ -410,36 +430,41 @@ def _make_visual_page(index, item, kind, used_summaries, pos):
     raw_title = "%s · %s %s" % (sec_title or fallback_title, item_label, item.get("caption") or "")
     title = norm_space(raw_title)
     if len(title) > 46:
-        title = title[:46].rstrip("，；。、,;：: ")
+        title = title[:46].rstrip("，,；。、;：: ")
+    title = title.rstrip("，,；;：:、")
     cands = []
     seen = set()
+    seen_keys = set()
     cap_norm = norm_space(item.get("caption") or "")
     for txt in texts:
         for sent in split_sentences(txt):
             sent = norm_space(sent)
-            if len(sent) < 8 or sent in seen:
+            key = bullet_key(sent)
+            if len(sent) < 8 or sent in seen or key in seen_keys:
                 continue
             if CAP_TAB_RE.match(sent) or CAP_FIG_RE.match(sent):
                 continue
             if cap_norm and (sent in cap_norm or cap_norm in sent):
                 continue
-            if sent in seen:
-                continue
             seen.add(sent)
+            seen_keys.add(key)
             cands.append(sent)
     cands.sort(key=lambda x: score_sentence(x), reverse=True)
+    used_keys = {bullet_key(x) for x in used_summaries}
     bullets = []
     for sent in cands:
         summ = paraphrase_summary(sent)
-        if summ in used_summaries:
+        key = bullet_key(summ)
+        if not key or key in used_summaries or key in used_keys:
             continue
         bullets.append(summ)
         used_summaries.add(summ)
+        used_keys.add(key)
         if len(bullets) >= 4:
             break
     if not bullets:
         bullets = [paraphrase_summary(item.get("caption") or "证据条目")]
-    claim = bullets[0][:40].rstrip("，；。、,;：: ")
+    claim = bullets[0][:40].rstrip("，,；。、;：: ")
     fig = _visual_dict(item, kind)
     return {
         "index": pos,
@@ -464,19 +489,22 @@ def _make_section_page(index, sec, role, used_summaries, pos):
         if len(sent) >= 6:
             cands.append(sent)
     cands.sort(key=lambda x: score_sentence(x), reverse=True)
+    used_keys = {bullet_key(x) for x in used_summaries}
     bullets = []
     for sent in cands:
         summ = paraphrase_summary(sent)
-        if summ in used_summaries:
+        key = bullet_key(summ)
+        if not key or key in used_summaries or key in used_keys:
             continue
         bullets.append(summ)
         used_summaries.add(summ)
+        used_keys.add(key)
         if len(bullets) >= 4:
             break
     if not bullets:
         bullets = [paraphrase_summary(sec.get("title") or "补充说明")]
     claim = bullets[0][:40].rstrip("，；。、,;：: ")
-    title = norm_space(sec.get("title") or "补充页")
+    title = trim_clause(sec.get("title") or "补充页", 46)
     return {
         "index": pos,
         "role": role,
@@ -511,17 +539,20 @@ def _all_visuals(index):
 
 def _paraphrase_page_bullets(pg, cover=False):
     out = []
+    seen_keys = set()
     for b in pg.get("bullets", []):
         if cover and page_bullet_is_audience(b):
             nb = b
         else:
             nb = paraphrase_summary(b)
-        if nb and nb not in out:
+        key = bullet_key(nb)
+        if nb and key not in seen_keys:
             out.append(nb)
+            seen_keys.add(key)
     pg["bullets"] = out[:5]
-    pg["claim"] = (pg.get("claim") or (pg.get("bullets") or [pg.get("title", "")])[0])[:40]
+    pg["claim"] = (pg.get("claim") or (pg.get("bullets") or [pg.get("title", "")])[0])[:40].rstrip("，,；;：:、")
     if not cover and pg.get("claim"):
-        pg["claim"] = paraphrase_summary(pg["claim"])[:40]
+        pg["claim"] = paraphrase_summary(pg["claim"])[:40].rstrip("，,；;：:、")
     return pg
 
 
@@ -747,7 +778,9 @@ def finalize_pages(index, case, pages):
             pg["figure"] = pg["visuals"][0]
         if pg["role"] != "cover" and not pg.get("anchor_ids"):
             pg["anchor_ids"] = [cover["anchor_ids"][0]] if cover.get("anchor_ids") else []
-        pg["claim"] = (pg.get("claim") or (pg.get("bullets") or [pg.get("title", "")])[0])[:40]
+        pg["bullets"] = dedup_bullets(pg.get("bullets") or [])
+        pg["claim"] = (pg.get("claim") or (pg.get("bullets") or [pg.get("title", "")])[0])[:40].rstrip("，,；;：:、")
+        pg["title"] = norm_space(pg.get("title") or "").rstrip("，,；;：:、")
     return pages
 
 def page_bullet_is_audience(bullet):

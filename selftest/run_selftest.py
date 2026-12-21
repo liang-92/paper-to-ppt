@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -810,7 +811,88 @@ def insufficient_case_check(fixtures, out):
         "material_limit_recorded": any(str(x).startswith("MATERIAL_LIMITED:") for x in (result.get("limits") or [])),
         "preview_present": bool(result.get("preview_ok")),
     }
-    return {"case": "short_3p_material_limited", "checks": checks, "summary": result.get("status"), "stderr": ""}
+    p2_case = fixtures / "cases" / "case_p2_regression.json"
+    p2_work = base / "work_p2"
+    p2_rc, _, _ = run(p2_case, p2_work, None, False)
+    p2_result = common.read_json(p2_work / "result.json") if (p2_work / "result.json").exists() else {}
+    p2_plan = common.read_json(p2_work / "page_plan.json") if (p2_work / "page_plan.json").exists() else {}
+    p2_index = common.read_json(p2_work / "paper_index.json") if (p2_work / "paper_index.json").exists() else {}
+    p2_pages = p2_plan.get("pages", []) or []
+    p2_cover = next((pg for pg in p2_pages if pg.get("role") == "cover"), {})
+    p2_title = p2_cover.get("title") or ""
+    p2_claim = p2_cover.get("claim") or ""
+    p2_anchor_text = " ".join(str(v.get("text", "")) for v in (p2_index.get("anchors") or {}).values())
+    p2_title_clean = (
+        bool(p2_title)
+        and p2_title == "本研究评估了纳米载体在体外细胞模型中的递送效率与安全性"
+        and not p2_title.endswith(("，", ",", "；", ";", "：", ":", "、"))
+        and not p2_claim.endswith(("，", ",", "；", ";", "：", ":", "、"))
+        and p2_title in p2_anchor_text
+    )
+    p2_norm = lambda s: re.sub(r"\s+", "", s or "").lower()
+    p2_dup_pages = []
+    p2_target_hits = 0
+    target_key = p2_norm("只有一段短材料，response 为 12.4 mg/L")
+    for pg in p2_pages:
+        keys = [p2_norm(b) for b in (pg.get("bullets") or [])]
+        if len(keys) != len(set(keys)):
+            p2_dup_pages.append(pg.get("index"))
+        p2_target_hits += sum(1 for b in (pg.get("bullets") or []) if target_key in p2_norm(b))
+    p2_dedup_ok = p2_rc == 0 and not p2_dup_pages and p2_target_hits == 1
+    p2_pdf_gap = None
+    p2_pptx_gap = None
+    try:
+        pdf_path = p2_work / "deck.pdf"
+        if pdf_path.exists():
+            with pymupdf.open(str(pdf_path)) as d:
+                spans = []
+                for b in d[0].get_text("dict")["blocks"]:
+                    if b.get("type") != 0:
+                        continue
+                    for ln in b.get("lines", []):
+                        spans.extend(ln.get("spans", []))
+                t_spans = [s for s in spans if float(s.get("size", 0)) >= 24.0 and "本研究评估了" in (s.get("text") or "")]
+                s_spans = [s for s in spans if "课题组组会" in (s.get("text") or "")]
+                if t_spans and s_spans:
+                    t_bottom = max(float(s["bbox"][3]) for s in t_spans)
+                    s_top = min(float(s["bbox"][1]) for s in s_spans)
+                    p2_pdf_gap = round(s_top - t_bottom, 1)
+        from pptx import Presentation
+        if (p2_work / "deck.pptx").exists():
+            prs = Presentation(str(p2_work / "deck.pptx"))
+            slide = prs.slides[0]
+            tsh = next((sh for sh in slide.shapes if sh.name in ("Title 1", "Title 2", "T_title", "T_title_fallback")), None)
+            ssh = next((sh for sh in slide.shapes if sh.name in ("Subtitle 2", "T_sub_fallback")), None)
+            if tsh is not None and ssh is not None:
+                p2_pptx_gap = round((ssh.top - (tsh.top + tsh.height)) / 12700.0, 1)
+    except Exception:
+        pass
+    checks.update(
+        {
+            "p2_title_trailing_comma_removed_and_traceable": p2_title_clean,
+            "p2_short_material_bullets_deduped": p2_dedup_ok,
+            "p2_cover_subtitle_spacing_pdf_ge_18pt": p2_pdf_gap is not None and p2_pdf_gap >= 18.0,
+            "p2_cover_subtitle_spacing_pptx_ge_8pt": p2_pptx_gap is not None and p2_pptx_gap >= 8.0,
+            "p2_pdf_pages_match": bool(p2_result)
+            and p2_result.get("page_count") == p2_result.get("pdf_page_count")
+            and p2_result.get("pdf_page_count", 0) > 0,
+        }
+    )
+    return {
+        "case": "short_3p_material_limited",
+        "checks": checks,
+        "summary": result.get("status"),
+        "stderr": "",
+        "p2_regression": {
+            "status": p2_result.get("status"),
+            "cover_title": p2_title,
+            "cover_subtitle_pdf_gap_pt": p2_pdf_gap,
+            "cover_subtitle_pptx_gap_pt": p2_pptx_gap,
+            "duplicate_pages": p2_dup_pages,
+            "target_sentence_hits": p2_target_hits,
+            "pdf_pages": p2_result.get("pdf_page_count"),
+        },
+    }
 
 
 

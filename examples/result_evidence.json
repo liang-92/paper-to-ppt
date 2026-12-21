@@ -1,5 +1,5 @@
 {
-  "case_id": "evidence_v0.7.10",
+  "case_id": "evidence_v0.7.11",
   "main_case": {
     "status": "ok",
     "page_count": 8,
@@ -263,7 +263,7 @@
     "passed": 32,
     "failed": 0,
     "determinism": true,
-    "elapsed_seconds": 211.6,
+    "elapsed_seconds": 227.0,
     "entry": "selftest/run_selftest.py --section core --workers 4"
   },
   "boundary_suite": {
@@ -271,7 +271,7 @@
     "failed": 0,
     "determinism": true,
     "repeat": 3,
-    "elapsed_seconds": 127.1,
+    "elapsed_seconds": 130.0,
     "entry": "selftest/run_selftest.py --section boundary --workers 4",
     "cases": [
       {
@@ -633,7 +633,7 @@
     "entry": "selftest/independent_assertions.py",
     "passed": 19,
     "failed": 0,
-    "elapsed_seconds": 27.67,
+    "elapsed_seconds": 27.91,
     "assertions": [
       {
         "id": "case_exp_12p:current_run_paths",
@@ -733,7 +733,7 @@
     ]
   },
   "evidence_index": {
-    "version": "v0.7.10",
+    "version": "v0.7.11",
     "package_internal": true,
     "note": "不引用包外 evidence 目录；所有证据由包内入口在当前 --out 运行目录生成，以下为当前脚本 SHA256。",
     "commands": [
@@ -750,19 +750,20 @@
       "compliance.json"
     ],
     "key_file_sha256": {
-      "SKILL.md": "ec4ed994c9c7ebc459f66b29e4b005c6ca50fddc459f4f527ed814ecdbd1b8a1",
+      "SKILL.md": "e88d582fa8fb187dcd5eb7f28a7496baa99dcbd5f6e8c709e806c02bfb922dc3",
       "scripts/paper_index.py": "2f1c8a46592685aa9fc5f3644e923e3f722fa01798c1fcaf371992d4ea1eb9b7",
-      "scripts/page_plan.py": "faea99f84e557cab31600ba2b4c34ef047e6c11702f2c6f4622fac0f7ef3ae70",
-      "scripts/deck_build.py": "aa9ef5550f7eba908752fe0d972cc227436e7b9dc61a9c4d7ee59af4e60436e1",
+      "scripts/page_plan.py": "517799379d53dc2e7bf71055fde66267077fdc13658abc19ae7c53d7f20968db",
+      "scripts/deck_build.py": "8d0edd922686fecae05b4e29c78e213da28b2976c676558fc24348acb2006c5e",
       "scripts/make_result.py": "bb73cd78cb5c18e12dcd21eec914d1dd7ab6665408f4ce61bb40e8845cf72874",
       "scripts/table_check.py": "1f97493429fb15784e8f2876a1c49d2e06511338e3a09b070edf3638d06fe134",
       "scripts/source_trace.py": "e28417e89441c8063861d8506558b486796446f131ea08a4a133e443336944d1",
       "scripts/fit_check.py": "6e93b587f7ec5585a1bd11c0ca09bff1b5c3a6287fb31a9b45472ed334304f7d",
-      "selftest/make_fixtures.py": "4fe5d40f623e45d66294080a62d422c5b8790aa72c5eca8a40212f4b7d3262bf",
-      "selftest/run_selftest.py": "d65b1460c058b0eb47cbca9088ecc2b5acbc937778f999460f2caf616b37ce8e",
-      "selftest/independent_assertions.py": "f0678c075318c5c154cd0015e9e62723bd28cdf02574855160be5a61ac7ecd69"
+      "selftest/make_fixtures.py": "e08c1076afd33df7423d92ac2375beb33a6a1e21b9f0dc780828320a396a54c0",
+      "selftest/run_selftest.py": "09b8b7bdf9b07c83927a9ee521c2b9f0b1c3d3c12d1f426cfefba59cae049cae",
+      "selftest/independent_assertions.py": "45a086aa62ee375a4b0fdec8c30bac6f29899686058f1452f2d668625cbf5316"
     },
     "superseded_versions": [
+      "v0.7.10",
       "v0.7.9"
     ]
   }

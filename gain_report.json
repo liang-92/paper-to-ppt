@@ -1,5 +1,5 @@
 {
-  "report_version": "v0.7.10",
+  "report_version": "v0.7.11",
   "n": 3,
   "method": {
     "without_skill": "确定性 naive 摘要贴页基线：先 clear_template_slides 清空模板自带页，再优先摘要章节（无摘要则最长章节）把原句直接贴到一页，不绑定锚点、不写备注、不按要点裁剪",
@@ -199,6 +199,6 @@
     ]
   },
   "notes": [
-    "v0.7.10 复核：核心自测 32/32（211.6s）、边界 8 类×3 次（127.1s）、独立断言 19/19（27.67s）；仍缺真实同模型同权限双 Agent 臂，arm=non-agent、real_agent_arm=false、measured_gain=0.0。"
+    "v0.7.11 复核：核心自测 32/32（227s）、边界 8 类×3 次（130s）、独立断言 19/19（27.91s）；P2 封面间距/标题尾标点/短材料去重已修并回归；仍缺真实同模型同权限双 Agent 臂，arm=non-agent、real_agent_arm=false、measured_gain=0.0。"
   ]
 }

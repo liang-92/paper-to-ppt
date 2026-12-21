@@ -39,6 +39,13 @@
 - **边界**：要点是抽取式而非生成式，遇到论文只给结论不给中间句时，页面会显得"原料不足"；
   这是刻意选择——宁少写，不编造。
 
+## v0.7.11 更新
+
+- 封面间距：`deck_build.py` 扩大封面标题占位符高度并下移副标题，平台 `p1-six` 副标题与主标题不再贴合；PPTX 间距 18.0pt、PDF 实测约 48.7pt。
+- 标题尾标点：`page_plan.py` 清除标题/claim 尾部悬空软标点，保留 source_trace 可追溯原文前缀，不改变原文事实。
+- 要点去重：`bullet_key()`/`dedup_bullets()` 以去空白小写键去重，短材料页 2 不再出现仅空格差异的重复句；仍保持 `point_coverage=null`、`evaluable=false`。
+- 包内回归：`p2_regression` 运行期夹具（不新增包内文件）并入既有 core 检查与独立断言，覆盖标题尾逗号、短材料去重、封面间距；`gain_report.json` 保持 non-agent/real_agent_arm=false/measured_gain=0.0。
+
 ## v0.7.10 更新
 
 - 状态与失败码一致：`POINT_COVERAGE_MIN=0.9` 阈值下 `NO_SECTION`、`POINT_COVERAGE_LOW`、`TABLE_MISSING`、`TABLE_UNSUPPORTED`、`TABLE_REF_UNRESOLVED` 等阻断码同步写入 `failures`/`limits` 并降 `partial`；三组表格负例（题注跨页、纯图片表格、不存在表号引用）均产生预期 `TABLE_*` 失败码，不静默 `ok`。

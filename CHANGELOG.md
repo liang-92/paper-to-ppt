@@ -1,3 +1,12 @@
+## v1.15.0 / 提交包 v0.7.11（P2 收尾：封面间距、标题尾标点与要点去重）
+
+包体：50 个文本文件；以包内 `compliance_check.py` 实测为准。
+
+- 封面间距：`deck_build.py` 为封面标题占位符预留至少 `title_need+14pt` 高度，副标题起始位置改为 `min(max(150pt, title_bottom+18pt), slide_h-140pt)`；平台 `p1-six` 与短材料封面标题/副标题间距不再贴合，6 页稿与 PDF 页数保持一致。
+- 标题尾标点：`page_plan.py` 对页面标题/claim 清理尾部悬空软标点（`，,；;：:、`），保留可追溯原文前缀，`source_trace` 数字/引文映射不回退。
+- 要点去重：新增空白归一化键 `bullet_key()`/`dedup_bullets()`，短材料等页面不再出现仅空格差异的重复句；短材料仍保持 `point_coverage=null`、`evaluable=false`。
+- 回归与证据：`make_fixtures.py` 增加运行期 `p2_regression` 夹具（不增加包内文件）；`run_selftest.py` 与 `independent_assertions.py` 在既有检查内追加标题尾逗号、短材料去重、封面间距（PPTX≥8pt、PDF≥12pt）断言；`examples/result_evidence.json` 升级为 v0.7.11 当前证据索引与关键文件 SHA256；`gain_report.json` 保持 `arm="non-agent"`、`real_agent_arm=false`、`measured_gain=0.0`。
+
 ## v1.14.0 / 提交包 v0.7.10（边界 8 类×3、状态与失败码一致、独立断言与当前证据索引）
 
 包体：50 个文本文件；以包内 `compliance_check.py` 实测为准。

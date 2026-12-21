@@ -507,15 +507,27 @@ def build(case, work, out_path):
         body_ph = placeholder_by_type(slide, [PP_PLACEHOLDER.BODY, PP_PLACEHOLDER.OBJECT, PP_PLACEHOLDER.SUBTITLE])
 
         title_size = 40 if page["role"] == "cover" else 28
+        cover_title_bottom = None
         if title_ph is not None:
             tw, th = box_inside(title_ph)
-            title_size, _ = choose_size(measurer, [page["title"]], tw, th, ceiling=title_size)
+            title_size, title_need = choose_size(measurer, [page["title"]], tw, th, ceiling=title_size)
+            if page["role"] == "cover":
+                cover_title_left = title_ph.left / EMU
+                cover_title_top = title_ph.top / EMU
+                cover_title_width = title_ph.width / EMU
+                cover_title_height = max(56.0, title_need + 14.0)
+                place(title_ph, cover_title_left, cover_title_top, cover_title_width, cover_title_height)
+                cover_title_bottom = cover_title_top + cover_title_height
             fill_lines(title_ph, [page["title"]], theme["major"], title_size, bold=True)
         else:
             box = slide.shapes.add_textbox(pt(margin), pt(margin), pt(slide_w - 2 * margin), pt(56))
             box.name = "T_title_fallback"
             tw, th = box_inside(box)
-            title_size, _ = choose_size(measurer, [page["title"]], tw, th, ceiling=title_size)
+            title_size, title_need = choose_size(measurer, [page["title"]], tw, th, ceiling=title_size)
+            if page["role"] == "cover":
+                cover_title_height = max(56.0, title_need + 14.0)
+                place(box, margin, margin, slide_w - 2 * margin, cover_title_height)
+                cover_title_bottom = margin + cover_title_height
             fill_lines(box, [page["title"]], theme["major"], title_size, bold=True)
             page_dev.append("TITLE_PLACEHOLDER_MISSING")
 
@@ -545,12 +557,14 @@ def build(case, work, out_path):
         page_table = None
 
         if page["role"] == "cover":
+            wanted_top = (cover_title_bottom + 18.0) if cover_title_bottom is not None else 150.0
+            subtitle_top = min(max(150.0, wanted_top), slide_h - 140.0)
             if body_ph is not None:
-                place(body_ph, margin, 150, slide_w - 2 * margin, 90)
+                place(body_ph, margin, subtitle_top, slide_w - 2 * margin, 90)
                 fill_lines(body_ph, page["bullets"], theme["minor"], 20)
                 page_dev.append("BODY_BOX_RESIZED")
             else:
-                box = slide.shapes.add_textbox(pt(margin), pt(150), pt(slide_w - 2 * margin), pt(90))
+                box = slide.shapes.add_textbox(pt(margin), pt(subtitle_top), pt(slide_w - 2 * margin), pt(90))
                 box.name = "T_sub_fallback"
                 fill_lines(box, page["bullets"], theme["minor"], 20)
                 page_dev.append("SUBTITLE_PLACEHOLDER_MISSING")

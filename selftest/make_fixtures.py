@@ -825,6 +825,39 @@ def paper_long_bullet(path):
     b.save()
 
 
+def paper_p2_regression(path):
+    """P2 回归夹具：末逗号标题、长标题封面副标签间距与短材料页去重。"""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595.2756, height=841.8898)
+    page.insert_textbox(
+        pymupdf.Rect(46, 50, 549, 110),
+        "本研究评估了纳米载体在体外细胞模型中的递送效率与安全性，",
+        fontname="china-ss",
+        fontsize=18,
+        align=1,
+    )
+    page.insert_text((63, 122), "作者：盲测团队", fontname="china-ss", fontsize=9.5)
+    page.insert_text((63, 166), " 只有一段短材料，response 为 12.4 mg/L。", fontname="china-ss", fontsize=11)
+    page.insert_text((63, 194), "表 1. 关键指标汇总", fontname="china-ss", fontsize=9.5)
+    xs = [120, 210, 280, 390]
+    ys = [200, 220, 240, 260]
+    for y in ys:
+        page.draw_line((xs[0], y), (xs[-1], y), color=(0.4, 0.4, 0.4), width=0.5)
+    for x in xs:
+        page.draw_line((x, ys[0]), (x, ys[-1]), color=(0.4, 0.4, 0.4), width=0.5)
+    rows = [
+        ("指标", "数值", "单位"),
+        ("response", "18.7", "mg/L"),
+        ("baseline", "12.4", "mg/L"),
+    ]
+    for ri, row in enumerate(rows):
+        y = ys[ri] + 14
+        for ci, val in enumerate(row):
+            page.insert_text((xs[ci] + 4, y), val, fontname="china-ss", fontsize=10)
+    doc.save(str(path))
+    doc.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="selftest/_fixtures")
@@ -852,6 +885,7 @@ def main():
     paper_neg_image_table(out / "papers" / "neg_image_table.pdf")
     paper_neg_missing_table_ref(out / "papers" / "neg_missing_table_ref.pdf")
     paper_long_bullet(out / "papers" / "boundary_long_bullet.pdf")
+    paper_p2_regression(out / "papers" / "p2_regression.pdf")
 
     subprocess.run(
         [sys.executable, str(root / "selftest" / "make_long_paper.py"), "--out", str(out / "papers" / "long.pdf")],
@@ -1017,6 +1051,15 @@ def main():
                 extra={"venue": "Group Meeting"} if cid == "boundary_english" else None,
             )
         )
+    cases.append(
+        make_case(
+            "papers/p2_regression.pdf",
+            "template.pptx",
+            "case_p2_regression",
+            {"max_pages": 8, "target_pages": 4, "lang": "zh", "audience": "group_meeting", "ratio": "16:9", "min_evidence_pages": 1},
+            out / "cases",
+        )
+    )
     subprocess.run(
         [
             sys.executable,

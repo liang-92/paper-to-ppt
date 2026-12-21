@@ -5,7 +5,7 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 
 # paper-to-ppt
 
-包体：v0.7.10，50 个文本文件；合规字节以 `scripts/compliance_check.py` 实测为准。长说明见 `USAGE.md`、`LIMITS.md` 与 `references/`。
+包体：v0.7.11，50 个文本文件；合规字节以 `scripts/compliance_check.py` 实测为准。长说明见 `USAGE.md`、`LIMITS.md` 与 `references/`。
 
 ## 适用与输入
 
@@ -18,10 +18,10 @@ description: 论文 PDF 或起始 deck 转可放映、可编辑、可回溯的�
 1. 证据索引：`python scripts/paper_index.py --case case.json --work work`
    输出 `paper_index.json`（章节、图表注、公式、锚点、`assets/`）。图按图注裁原图并核宽高比；位图公式裁剪并建 `eq:` 锚点；双栏按栏块排序（先左栏后右栏，全宽行切分栏带），`paper.layout_order=column_blocks`；合并/缺格、多层表头、跨页表输出 `TABLE_UNSUPPORTED` 且不生成伪表。`conflict_check.py` 对齐量纲，同量纲差 ≥0.2 记冲突，跨量纲记 `dimension_mismatches`。
 2. 页序：`python scripts/page_plan.py --case case.json --work work --index work/paper_index.json`
-   页数优先级 `target_pages > template_pages > time_suggested_pages > max_pages`；`time_minutes` 推导冲突写 `limits`。锁定后不改页数；超长要点在正文规划阶段压缩引用，页码与引文写入 `evidence_map.json`。讨论等主线章节因页数受限未单列页时，挂到结论页并补锚点与要点，避免静默漏章。
+   页数优先级 `target_pages > template_pages > time_suggested_pages > max_pages`；`time_minutes` 推导冲突写 `limits`。锁定后不改页数；超长要点在正文规划阶段压缩引用，页码与引文写入 `evidence_map.json`；页面标题/claim 清理尾部悬空软标点（保留原文可追溯前缀），要点按空白归一化键去重。讨论等主线章节因页数受限未单列页时，挂到结论页并补锚点与要点，避免静默漏章。
 3. 导入现有 deck：`python scripts/starting_deck.py --case case.json --work work --out work/deck.pptx`（只改几何/字号/页序，不改文字，记 `import_report.json`）；无 `starting_deck` 走第 4 步。
 4. 建稿：`python scripts/deck_build.py --case case.json --work work --out work/deck.pptx`
-   删除模板自带页并记 `template_slides_removed`；只写模板占位符，偏离写 `deviations.json`。中文字体链失败时英文降级、原文进备注与 `source_text`。超长要点按分句拆条（`BULLET_SPLIT`）并重选字号，禁止截断成 `BULLET_CLAMPED`；图/公式按比例缩放，图注带源页码。
+   删除模板自带页并记 `template_slides_removed`；只写模板占位符，偏离写 `deviations.json`；封面标题区为正文预留高度，副标题与标题保持间距。中文字体链失败时英文降级、原文进备注与 `source_text`。超长要点按分句拆条（`BULLET_SPLIT`）并重选字号，禁止截断成 `BULLET_CLAMPED`；图/公式按比例缩放，图注带源页码。
 5. 导出：`python scripts/pdf_export.py --pptx work/deck.pptx --pdf work/deck.pdf --report work/pdf_report.json`
    渲染链 `office-renderer → soffice → PowerPoint COM`；全缺返回 3，记 `NO_RENDERER`、`pdf_path="not_generated"`、`pdf_page_count=0`。`renderer_is_stub=true` 不算真实渲染证明。
 6. 核对：`fit_check.py`、`pdf_overflow.py`、`table_check.py`、`source_trace.py`。

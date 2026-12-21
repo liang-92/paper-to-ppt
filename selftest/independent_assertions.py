@@ -88,7 +88,73 @@ def independent_check_run(case_id, work):
     for key in ("paper_index", "page_plan", "evidence_map"):
         if not Path(paths[key]).exists():
             path_problems.append({"key": key, "path": paths[key]})
-    add("current_run_paths", "current_run_paths", not path_problems, list(paths.values()), {"problems": path_problems})
+    p2_issues = []
+    for pg in plan.get("pages", []) or []:
+        for field in ("title", "claim"):
+            val = str(pg.get(field) or "").rstrip()
+            if val.endswith(("，", ",", "；", ";", "：", ":", "、")):
+                p2_issues.append({"page": pg.get("index"), "field": field, "value": val})
+        seen_bullets = set()
+        for b in pg.get("bullets") or []:
+            key = re.sub(r"\s+", "", str(b or "")).lower()
+            if key in seen_bullets:
+                p2_issues.append({"page": pg.get("index"), "duplicate_bullet": b})
+            seen_bullets.add(key)
+    cover_gap_pdf = None
+    cover_gap_pptx = None
+    try:
+        from pptx import Presentation
+
+        prs = Presentation(str(work / "deck.pptx"))
+        if prs.slides:
+            slide = prs.slides[0]
+            tsh = next((sh for sh in slide.shapes if sh.name in ("Title 1", "Title 2", "T_title", "T_title_fallback")), None)
+            ssh = next((sh for sh in slide.shapes if sh.name in ("Subtitle 2", "T_sub_fallback")), None)
+            if tsh is not None and ssh is not None:
+                cover_gap_pptx = round((ssh.top - (tsh.top + tsh.height)) / 12700.0, 1)
+                if cover_gap_pptx < 8.0:
+                    p2_issues.append({"cover_title_subtitle_gap_pt": cover_gap_pptx})
+            else:
+                p2_issues.append({"cover_shapes_missing": True})
+    except Exception as exc:
+        p2_issues.append({"pptx_inspect_error": str(exc)[:120]})
+    try:
+        import pymupdf
+
+        pdf_path = work / "deck.pdf"
+        if pdf_path.exists():
+            with pymupdf.open(str(pdf_path)) as doc:
+                spans = []
+                for block in doc[0].get_text("dict")["blocks"]:
+                    if block.get("type") != 0:
+                        continue
+                    for line in block.get("lines", []):
+                        spans.extend(line.get("spans", []))
+                sizes = [float(s.get("size", 0)) for s in spans]
+                if sizes:
+                    max_size = max(sizes)
+                    title_spans = [s for s in spans if float(s.get("size", 0)) >= max_size - 0.1]
+                    title_bottom = max(float(s["bbox"][3]) for s in title_spans)
+                    rest = [s for s in spans if float(s["bbox"][1]) > title_bottom - 0.5 and float(s.get("size", 0)) < max_size - 1.0]
+                    if rest:
+                        sub_top = min(float(s["bbox"][1]) for s in rest)
+                        cover_gap_pdf = round(sub_top - title_bottom, 1)
+                        if cover_gap_pdf < 12.0:
+                            p2_issues.append({"cover_title_pdf_subtitle_gap_pt": cover_gap_pdf})
+    except Exception as exc:
+        p2_issues.append({"pdf_inspect_error": str(exc)[:120]})
+    add(
+        "current_run_paths",
+        "current_run_paths",
+        not path_problems and not p2_issues,
+        list(paths.values()),
+        {
+            "problems": path_problems,
+            "p2_issues": p2_issues,
+            "cover_title_subtitle_gap_pptx_pt": cover_gap_pptx,
+            "cover_title_pdf_next_text_gap_pt": cover_gap_pdf,
+        },
+    )
 
     # 1) evidence_map 覆盖率独立核对
     em_pages = emap.get("pages", []) or []
