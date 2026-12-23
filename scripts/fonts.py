@@ -3,7 +3,7 @@
 为什么需要：模板主题字体常写 Microsoft YaHei，Windows 有、Linux 没有；
 Windows 上还有 SimHei/SimSun 兜底，Linux 容器里这些都没有，只剩 DejaVu 这类
 无中文字形的字体，中文会渲染成方块。所以这里做两件事：
-1) 候选链按平台常见字体排序，Windows 与 Linux 字体都在链上；
+1) 候选链按常见桌面系统字体排序，Windows 与 Linux 字体都在链上；
 2) 用 FreeType/cmap 逐字验证候选是否覆盖本文要用的全部汉字，不按名字假设。
 
 用法：

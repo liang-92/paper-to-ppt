@@ -1,739 +1,4699 @@
 {
-  "case_id": "evidence_v0.7.11",
+  "case_id": "evidence_v0.7.16",
   "main_case": {
+    "case_id": "case_exp_12p",
     "status": "ok",
     "page_count": 8,
     "planned_page_count": 8,
     "pdf_page_count": 8,
     "page_count_source": "pptx",
     "preview_ok": true,
-    "template_slides_removed": 11,
+    "template_slides_removed": 0,
     "degraded_pages": 0,
-    "deviation_pages": 8,
-    "warn_pages": 0,
     "all_pages_degraded": false,
-    "template_layout_pages": 8,
-    "template_placeholder_pages": 8,
-    "template_textbox_only_pages": 0,
-    "limits": [],
+    "coverage_status": "sufficient",
     "failures": [],
-    "pages_status": {
-      "ok": 8
+    "limits": [
+      "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+    ],
+    "status_detail": {
+      "actual_pages": 8,
+      "audit_failure_codes": [],
+      "audit_status": "ok",
+      "blocking_codes": [],
+      "delivery_status": "ok",
+      "export_unverified": false,
+      "failure_codes": [],
+      "policy": "failed=无有效输出或硬输入错误；partial=有效成稿存在真实交付硬缺陷；ok=有效成稿且无交付硬缺陷，辅助审计与导出验证限制记入 warnings/audit_failures/verification_limited",
+      "status": "ok",
+      "target_pages": null,
+      "valid_pdf": true,
+      "valid_pptx": true,
+      "verification_status": "verified",
+      "warning_codes": []
     },
-    "narrative": {
-      "clarity_pass": true,
-      "clarity_score": 1.0,
-      "claim_coverage": 1.0,
-      "claim_uniqueness": 1.0,
-      "role_tag_coverage": 1.0,
-      "role_tag_pages": 8,
-      "role_sequence": [
-        "cover",
-        "problem",
-        "method",
-        "evidence",
-        "evidence",
-        "evidence",
-        "conclusion",
-        "backup"
-      ],
-      "thesis": "论文主线：N-TiO2/生物炭复合材料光催化降解四环素的机制与性能摘要"
+    "warnings": [],
+    "audit_failures": [],
+    "verification_limited": {
+      "export_unverified": false,
+      "pdf_page_count": 8,
+      "pdf_path": "<work>/runs/test_c7b_core/case_exp_12p/run1/deck.pdf",
+      "pdf_required": false,
+      "pdf_verified": true,
+      "reasons": [],
+      "renderer_is_stub": false
     },
-    "notes_audit": {
-      "pass": true,
-      "pages_checked": 8,
-      "duplicate_count": 0,
-      "duplicate_rate": 0.0,
-      "duplicate_pages": []
-    },
-    "template_audit": {
-      "deviations_total": 22,
-      "placeholder_deviation_recorded": true,
-      "all_pages_template_layout": true,
-      "template_layout_pages": 8,
-      "template_placeholder_pages": 8,
-      "template_textbox_only_pages": 0,
-      "by_code": {
-        "BODY_BOX_RESIZED": 8,
-        "FOOTER_TEXTBOX": 8,
-        "PICTURE_NO_PLACEHOLDER": 2,
-        "CAPTION_TEXTBOX": 3,
-        "TABLE_INSERTED": 1
-      }
-    },
-    "page_anchor_summary": {
-      "page_anchor_pass": true,
-      "content_pages_total": 7,
-      "content_pages_with_paper_anchor": 7
-    },
-    "figure_ref_audit": {
-      "asset_ref_pass_rate": 1.0,
-      "asset_refs_resolved": 4,
-      "asset_refs_total": 4,
-      "figure_refs_resolved": 2,
-      "figure_refs_total": 2,
-      "table_refs_resolved": 2,
-      "table_refs_total": 2,
-      "numbering_ok": true,
-      "number_duplicates": [],
-      "caption_number_mismatches": []
-    },
-    "coverage_semantics": {
-      "consistent": true,
-      "content_coverage": 1.0,
-      "coverage_status": "sufficient",
-      "definition": "coverage_status 只表示材料充分性（limited=材料量/证据页不足），slot_fill_rate 表示页面锚点槽位填满率，content_coverage 表示要点命中率；三者分名分义，result.json 不再输出含糊的 numeric coverage 别名",
-      "material_status": "sufficient",
-      "slot_fill_rate": 1.0
-    }
+    "export_unverified": false,
+    "notes_audit_ok": true,
+    "source_trace_present": true,
+    "table_check_present": false
   },
   "short_case": {
+    "case_id": "insufficient",
     "status": "ok",
-    "coverage_status": "limited",
     "page_count": 2,
     "planned_page_count": 2,
     "pdf_page_count": 2,
     "page_count_source": "pptx",
     "preview_ok": true,
-    "slot_fill_rate": 1.0,
-    "content_coverage": 1.0,
-    "coverage_semantics": {
-      "consistent": true,
-      "content_coverage": 1.0,
-      "coverage_status": "limited",
-      "definition": "coverage_status 只表示材料充分性（limited=材料量/证据页不足），slot_fill_rate 表示页面锚点槽位填满率，content_coverage 表示要点命中率；三者分名分义，result.json 不再输出含糊的 numeric coverage 别名",
-      "material_status": "limited",
-      "slot_fill_rate": 1.0
-    },
-    "evidence_page_coverage": 0.0,
-    "material": {
-      "coverage_status": "limited",
-      "evidence_pages": 0,
-      "figures": 0,
-      "material_notes": [
-        "USABLE_SECTIONS_LT_2",
-        "TEXT_VOLUME_LT_800",
-        "EVIDENCE_PAGES_0_LT_MIN_3"
-      ],
-      "material_status": "limited",
-      "min_evidence_pages": 3,
-      "paper_pages": 3,
-      "tables": 0,
-      "text_chars": 64,
-      "usable_sections": 1
-    },
-    "failure_codes": [
-      "MATERIAL_LIMITED"
+    "template_slides_removed": 0,
+    "degraded_pages": 0,
+    "all_pages_degraded": false,
+    "coverage_status": "limited",
+    "failures": [
+      {
+        "code": "MATERIAL_LIMITED",
+        "detail": "材料覆盖提示：USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3；已生成可交付稿件，主状态保持 ok，明细见 material"
+      },
+      {
+        "code": "EVIDENCE_PAGES_LT_MIN",
+        "detail": "证据页 0 < 目标 3"
+      }
     ],
     "limits": [
       "论文未识别到图或表，证据页只能引用章节与数字",
-      "MATERIAL_LIMITED:USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3"
-    ]
+      "MATERIAL_LIMITED:USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3",
+      "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei",
+      "AUDIT_WARNING:EVIDENCE_PAGES_LT_MIN",
+      "AUDIT_WARNING:MATERIAL_LIMITED"
+    ],
+    "status_detail": {
+      "actual_pages": 2,
+      "audit_failure_codes": [
+        "EVIDENCE_PAGES_LT_MIN",
+        "MATERIAL_LIMITED"
+      ],
+      "audit_status": "warnings",
+      "blocking_codes": [],
+      "delivery_status": "ok",
+      "export_unverified": false,
+      "failure_codes": [
+        "MATERIAL_LIMITED",
+        "EVIDENCE_PAGES_LT_MIN"
+      ],
+      "policy": "failed=无有效输出或硬输入错误；partial=有效成稿存在真实交付硬缺陷；ok=有效成稿且无交付硬缺陷，辅助审计与导出验证限制记入 warnings/audit_failures/verification_limited",
+      "status": "ok",
+      "target_pages": null,
+      "valid_pdf": true,
+      "valid_pptx": true,
+      "verification_status": "verified",
+      "warning_codes": [
+        "EVIDENCE_PAGES_LT_MIN",
+        "MATERIAL_LIMITED"
+      ]
+    },
+    "warnings": [
+      {
+        "code": "MATERIAL_LIMITED",
+        "detail": "材料覆盖提示：USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3；已生成可交付稿件，主状态保持 ok，明细见 material"
+      },
+      {
+        "code": "EVIDENCE_PAGES_LT_MIN",
+        "detail": "证据页 0 < 目标 3"
+      }
+    ],
+    "audit_failures": [
+      {
+        "code": "MATERIAL_LIMITED",
+        "detail": "材料覆盖提示：USABLE_SECTIONS_LT_2,TEXT_VOLUME_LT_800,EVIDENCE_PAGES_0_LT_MIN_3；已生成可交付稿件，主状态保持 ok，明细见 material"
+      },
+      {
+        "code": "EVIDENCE_PAGES_LT_MIN",
+        "detail": "证据页 0 < 目标 3"
+      }
+    ],
+    "verification_limited": {
+      "export_unverified": false,
+      "pdf_page_count": 2,
+      "pdf_path": "<work>/runs/test_c7b_core/insufficient/work/deck.pdf",
+      "pdf_required": false,
+      "pdf_verified": true,
+      "reasons": [],
+      "renderer_is_stub": false
+    },
+    "export_unverified": false,
+    "notes_audit_ok": true,
+    "source_trace_present": true,
+    "table_check_present": false
   },
   "source_trace": {
-    "asset_numbering_ok": true,
-    "asset_ref_pass_rate": 1.0,
-    "asset_refs_resolved": 4,
-    "asset_refs_total": 4,
-    "bullets_context": 1,
-    "bullets_mapped": 21,
-    "bullets_total": 22,
-    "citation_numbers": 11,
-    "content_pages_total": 7,
-    "content_pages_with_paper_anchor": 7,
-    "figure_ref_pass_rate": 1.0,
-    "figure_refs_only_resolved": 2,
-    "figure_refs_only_total": 2,
-    "figure_refs_resolved": 4,
-    "figure_refs_total": 4,
-    "figures_bound": 3,
-    "figures_total": 3,
-    "number_pass_rate": 1.0,
-    "numbers_total": 41,
-    "numbers_verbatim": 41,
-    "page_anchor_pass": true,
-    "pages": 8,
-    "pass": true,
-    "table_refs_resolved": 2,
-    "table_refs_total": 2,
-    "unmapped_bullets": [],
-    "missing_numbers": []
+    "coverage_status": "sufficient",
+    "evidence_pages": 4,
+    "page_anchor_summary": {
+      "content_pages_total": 7,
+      "content_pages_with_paper_anchor": 7,
+      "definition": "每页标题/主张/要点/图表绑定锚点的论文页码；页内 anchor_pages 与 anchor_quotes 逐条可回查",
+      "page_anchor_pass": true
+    },
+    "notes_audit": {
+      "definition": "备注与当页正文的重合 n-gram（n=12）为 0；备注只写讲述提示、证据页码与备份答案",
+      "duplicate_count": 0,
+      "duplicate_pages": [],
+      "duplicate_rate": 0.0,
+      "pages_checked": 8,
+      "pass": true,
+      "rows": [
+        {
+          "duplicate_body": false,
+          "notes_chars": 98,
+          "overlap_ngrams": 0,
+          "page": 1,
+          "slide_chars": 30
+        },
+        {
+          "duplicate_body": false,
+          "notes_chars": 84,
+          "overlap_ngrams": 0,
+          "page": 2,
+          "slide_chars": 190
+        },
+        {
+          "duplicate_body": false,
+          "notes_chars": 96,
+          "overlap_ngrams": 0,
+          "page": 3,
+          "slide_chars": 286
+        },
+        {
+          "duplicate_body": false,
+          "notes_chars": 85,
+          "overlap_ngrams": 0,
+          "page": 4,
+          "slide_chars": 190
+        },
+        {
+          "duplicate_body": false,
+          "notes_chars": 84,
+          "overlap_ngrams": 0,
+          "page": 5,
+          "slide_chars": 184
+        },
+        {
+          "duplicate_body": false,
+          "notes_chars": 83,
+          "overlap_ngrams": 0,
+          "page": 6,
+          "slide_chars": 159
+        },
+        {
+          "duplicate_body": false,
+          "notes_chars": 103,
+          "overlap_ngrams": 0,
+          "page": 7,
+          "slide_chars": 116
+        },
+        {
+          "duplicate_body": false,
+          "notes_chars": 85,
+          "overlap_ngrams": 0,
+          "page": 8,
+          "slide_chars": 144
+        }
+      ]
+    },
+    "number_check": {
+      "asset_number_duplicates": [],
+      "asset_numbering_ok": true,
+      "asset_ref_pass_rate": 1.0,
+      "asset_refs_resolved": 8,
+      "asset_refs_total": 8,
+      "bullets_context": 1,
+      "bullets_mapped": 28,
+      "bullets_total": 29,
+      "caption_number_mismatches": [],
+      "citation_numbers": 15,
+      "content_pages_total": 7,
+      "content_pages_with_paper_anchor": 7,
+      "figure_ref_pass_rate": 1.0,
+      "figure_refs_only_resolved": 4,
+      "figure_refs_only_total": 4,
+      "figure_refs_resolved": 8,
+      "figure_refs_total": 8,
+      "figures_bound": 4,
+      "figures_total": 4,
+      "missing_numbers": [],
+      "number_pass_rate": 1.0,
+      "numbers_total": 59,
+      "numbers_verbatim": 59,
+      "page_anchor_pass": true,
+      "pages": 8,
+      "pass": true,
+      "table_refs_resolved": 4,
+      "table_refs_total": 4,
+      "unmapped_bullets": []
+    },
+    "evidence_keys": [
+      "content_complete",
+      "content_coverage",
+      "content_coverage_definition",
+      "content_pages",
+      "coverage_definition",
+      "coverage_semantics",
+      "coverage_status",
+      "evidence_page_coverage",
+      "evidence_page_coverage_definition",
+      "page_anchors",
+      "point_coverage",
+      "point_coverage_definition",
+      "point_coverage_detail",
+      "point_coverage_evaluable",
+      "point_coverage_threshold",
+      "section_coverage",
+      "section_coverage_definition",
+      "section_coverage_detail",
+      "slot_fill_rate",
+      "slot_fill_rate_definition",
+      "source_trace"
+    ]
   },
   "table_check": {
-    "tables": 1,
-    "overflow_pages": [],
-    "missing_table_pages": [],
-    "tab_pages": [
-      5
-    ],
-    "tab_page_checks": [
-      {
-        "anchor_id": "tab:1",
-        "cols": 2,
-        "nonempty_rows": 3,
-        "ok": true,
-        "page": 5,
-        "rows": 3,
-        "tables": 1
-      }
-    ],
-    "rows": [
-      {
-        "bottom": 222.0,
-        "cols": 2,
-        "nonempty_rows": 3,
-        "overflow": false,
-        "page": 5,
-        "row_heights": [
-          34.0,
-          34.0,
-          34.0
-        ],
-        "rows": 3,
-        "safe_bottom": 520.0,
-        "shape": "T_table",
-        "shape_height": 102.0,
-        "sum_row_height": 102.0
-      }
-    ],
-    "ok": true
+    "template_audit": {
+      "all_pages_template_layout": true,
+      "definition": "优先使用模板版式与占位符；占位符缺失/错位/类型不符逐页写入 deviations.json，此处按 code 汇总",
+      "deviation_counts": {
+        "BODY_BOX_RESIZED": 8,
+        "CAPTION_TEXTBOX": 4,
+        "FOOTER_TEXTBOX": 8,
+        "PICTURE_NO_PLACEHOLDER": 3,
+        "TABLE_INSERTED": 1
+      },
+      "deviations_total": 24,
+      "placeholder_deviation_recorded": true,
+      "template_layout_pages": 8,
+      "template_layouts": [
+        {
+          "layout": "Title Slide",
+          "page": 1,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 2
+        },
+        {
+          "layout": "Title and Content",
+          "page": 2,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 2
+        },
+        {
+          "layout": "Title and Content",
+          "page": 3,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 3
+        },
+        {
+          "layout": "Title and Content",
+          "page": 4,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 3
+        },
+        {
+          "layout": "Title and Content",
+          "page": 5,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 3
+        },
+        {
+          "layout": "Title and Content",
+          "page": 6,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 3
+        },
+        {
+          "layout": "Title and Content",
+          "page": 7,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 2
+        },
+        {
+          "layout": "Title and Content",
+          "page": 8,
+          "placeholder_count": 2,
+          "placeholders": [
+            0,
+            1
+          ],
+          "textbox_count": 2
+        }
+      ],
+      "template_placeholder_pages": 8,
+      "template_textbox_only_pages": 0
+    },
+    "table_related_failures": [],
+    "audit_failure_codes": []
   },
   "figure_refs": {
-    "asset_ref_pass_rate": 1.0,
-    "asset_refs_resolved": 4,
-    "asset_refs_total": 4,
-    "figure_refs_resolved": 2,
-    "figure_refs_total": 2,
-    "table_refs_resolved": 2,
-    "table_refs_total": 2,
-    "numbering_ok": true,
-    "number_duplicates": [],
-    "caption_number_mismatches": []
+    "items": [
+      {
+        "kind": "fig",
+        "number": "1",
+        "page": 3,
+        "resolved": true,
+        "source": "caption",
+        "target_anchor": "fig:1",
+        "text": "图1 复合材料制备流程与表征方案示意"
+      },
+      {
+        "kind": "tab",
+        "number": "1",
+        "page": 4,
+        "resolved": true,
+        "source": "caption",
+        "target_anchor": "tab:1",
+        "text": "表1 不同样品的比表面积、孔容与禁带宽度"
+      },
+      {
+        "kind": "tab",
+        "number": "1",
+        "page": 4,
+        "resolved": true,
+        "source": "page_text",
+        "target_anchor": "tab:1",
+        "text": "表1 不同样品的比表面积、孔容与禁带宽度 样品 比表面积 (m/g) 孔容 "
+      },
+      {
+        "kind": "fig",
+        "number": "2",
+        "page": 5,
+        "resolved": true,
+        "source": "caption",
+        "target_anchor": "fig:2",
+        "text": "图2 不同催化剂投加量下四环素的降解率变化"
+      },
+      {
+        "kind": "fig",
+        "number": "2",
+        "page": 5,
+        "resolved": true,
+        "source": "page_text",
+        "target_anchor": "fig:2",
+        "text": "图2 不同催化剂投加量下四环素的降解率变化 3.2 …降解性能。"
+      },
+      {
+        "kind": "fig",
+        "number": "3",
+        "page": 6,
+        "resolved": true,
+        "source": "caption",
+        "target_anchor": "fig:3",
+        "text": "图3 复合材料三次循环使用的降解率与钛溶出量"
+      },
+      {
+        "kind": "tab",
+        "number": "1",
+        "page": 7,
+        "resolved": true,
+        "source": "page_text",
+        "target_anchor": "tab:1",
+        "text": "表1 不同样品的比表面积、孔容与禁带宽度3.1 …结构表征。"
+      },
+      {
+        "deck_pages": [
+          4
+        ],
+        "kind": "tab",
+        "number": "1",
+        "ref_text": "表1 不同样品的比表面积、孔容与禁带宽度3.1 结构表征。XRD 图谱中 2",
+        "resolved": true,
+        "source_page": 1,
+        "source_section": "sec:3",
+        "source_section_title": "3 结果与讨论",
+        "target_anchor": "tab:1"
+      }
+    ],
+    "summary": {
+      "figure_total": 4,
+      "pass_rate": 1.0,
+      "resolved": 8,
+      "table_total": 4,
+      "total": 8
+    }
   },
   "renderer": {
-    "attempts": [
-      {
-        "error": "not_found",
-        "stage": "office-renderer"
-      },
-      {
-        "method": "libreoffice",
-        "ok": true,
-        "stage": "soffice"
-      }
-    ],
-    "local_soffice": {
-      "available": true,
-      "path": "soffice.exe"
-    },
-    "platform_office_renderer": {
-      "available": false,
-      "commands": [],
-      "is_stub": false,
-      "local_absolute": null,
-      "source": "not_found",
-      "stub_path": null
-    },
-    "powerpoint_com": {
-      "available": false
-    },
-    "renderer_chain": [
-      {
-        "source": "not_found",
-        "stage": "office-renderer",
-        "status": "unavailable"
-      },
-      {
-        "stage": "soffice",
-        "status": "verified_real"
-      },
-      {
-        "stage": "powerpoint_com",
-        "status": "unavailable"
-      }
-    ],
-    "renderer_evidence": "selected renderer executed locally",
+    "renderer_evidence_level": "real_render",
     "renderer_is_stub": false,
-    "renderer_stub_local_absolute": null,
-    "renderer_stub_path": null,
-    "selected": "libreoffice",
-    "selected_stage": "libreoffice"
+    "export_unverified": false,
+    "verification_limited": {
+      "export_unverified": false,
+      "pdf_page_count": 8,
+      "pdf_path": "<work>/runs/test_c7b_core/case_exp_12p/run1/deck.pdf",
+      "pdf_required": false,
+      "pdf_verified": true,
+      "reasons": [],
+      "renderer_is_stub": false
+    }
   },
   "selftest": {
-    "passed": 32,
+    "passed": 58,
     "failed": 0,
     "determinism": true,
-    "elapsed_seconds": 227.0,
-    "entry": "selftest/run_selftest.py --section core --workers 4"
+    "core_passed": 50,
+    "boundary_passed": 8,
+    "entry": "selftest/run_selftest.py --section all",
+    "v0713_regressions": [
+      "v0713:input_alias_relative_paths",
+      "v0713:default_input_discovery",
+      "v0713:missing_case_structured_failure",
+      "v0713:pymupdf_disabled_cli_chain",
+      "v0713:text_only_no_renderer_ok_honest",
+      "v0713:complex_table_image_crop_and_ok"
+    ],
+    "v0714_regressions": [
+      "v0714:no_text_layer_rc2_failed",
+      "v0714:encrypted_pdf_rc2_failed",
+      "v0714:all_backends_disabled_pdf_lib_missing",
+      "v0714:missing_case_rc2_case_not_found"
+    ],
+    "v0715_regressions": [
+      "v0715:explicit_missing_case_structured_rc2",
+      "v0715:explicit_bad_json_structured_rc2",
+      "v0715:no_renderer_complex_table_text_unavailable_ok",
+      "v0715:complex_table_image_crop_preserved",
+      "v0715:text_only_captions_no_fake_table"
+    ],
+    "v0716_regressions": [
+      "v0716:truthy_empty_grid_text_unavailable_exact_complex",
+      "v0716:truthy_grid_image_crop_preserved",
+      "v0716:simple_native_table_not_misclassified"
+    ]
   },
   "boundary_suite": {
     "passed": 8,
     "failed": 0,
     "determinism": true,
-    "repeat": 3,
-    "elapsed_seconds": 130.0,
-    "entry": "selftest/run_selftest.py --section boundary --workers 4",
+    "repeat_runs_per_case": 3,
     "cases": [
       {
+        "anchors": [
+          "eq:1",
+          "fig:1",
+          "sec:1",
+          "sec:2",
+          "sec:3",
+          "sec:摘要",
+          "tab:1"
+        ],
         "case_id": "boundary_4x3",
-        "ok": true,
         "deterministic": true,
+        "ok": true,
+        "per_run_ok": true,
+        "ratio_value": 1.3333,
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "BULLET_SPLIT",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 36.7,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4984,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 4,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 6,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 4.5671,
+                    "ratio_error": 0.0027,
+                    "source_ratio": 4.5644
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
+            "snapshot_sha": "f1f562c1252d3c2f86b3d23f31cdc9f12fdfc885a13039b006361cc2253da85f",
             "status": "ok",
-            "pages": 6,
-            "pdf_page_count": 6,
-            "pdf_actual_pages": 6,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 24.9
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_4x3/run1"
           },
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "BULLET_SPLIT",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 36.6,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4984,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 4,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 6,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 4.5671,
+                    "ratio_error": 0.0027,
+                    "source_ratio": 4.5644
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
+            "snapshot_sha": "f1f562c1252d3c2f86b3d23f31cdc9f12fdfc885a13039b006361cc2253da85f",
             "status": "ok",
-            "pages": 6,
-            "pdf_page_count": 6,
-            "pdf_actual_pages": 6,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 24.4
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_4x3/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "ok",
-            "pages": 6,
-            "pdf_page_count": 6,
-            "pdf_actual_pages": 6,
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "BULLET_SPLIT",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 36.0,
             "failures": [],
             "guard": true,
-            "elapsed_seconds": 22.8
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4984,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 4,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 6,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 4.5671,
+                    "ratio_error": 0.0027,
+                    "source_ratio": 4.5644
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "f1f562c1252d3c2f86b3d23f31cdc9f12fdfc885a13039b006361cc2253da85f",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_4x3/run3"
           }
-        ]
+        ],
+        "slide_size": [
+          720.0,
+          540.0
+        ],
+        "snapshot_sha": "f1f562c1252d3c2f86b3d23f31cdc9f12fdfc885a13039b006361cc2253da85f"
       },
       {
+        "anchors": [
+          "fig:1",
+          "sec:1",
+          "sec:2",
+          "sec:3",
+          "sec:4",
+          "sec:Abstract",
+          "tab:1"
+        ],
         "case_id": "boundary_english",
-        "ok": true,
         "deterministic": true,
+        "failures": [],
+        "ok": true,
+        "pdf_cjk_chars": 0,
+        "per_run_ok": true,
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 32.8,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4992,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 4,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 6,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
+            "snapshot_sha": "895587ee181c79e6db2795f2be74a2655e3a6f215dc934e71317b7f72f03ff18",
             "status": "ok",
-            "pages": 6,
-            "pdf_page_count": 6,
-            "pdf_actual_pages": 6,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 20.4
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_english/run1"
           },
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 37.5,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4992,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 4,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 6,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
+            "snapshot_sha": "895587ee181c79e6db2795f2be74a2655e3a6f215dc934e71317b7f72f03ff18",
             "status": "ok",
-            "pages": 6,
-            "pdf_page_count": 6,
-            "pdf_actual_pages": 6,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 20.4
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_english/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "ok",
-            "pages": 6,
-            "pdf_page_count": 6,
-            "pdf_actual_pages": 6,
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 36.5,
             "failures": [],
             "guard": true,
-            "elapsed_seconds": 21.3
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4992,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 4,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 6,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "895587ee181c79e6db2795f2be74a2655e3a6f215dc934e71317b7f72f03ff18",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_english/run3"
           }
-        ]
+        ],
+        "snapshot_sha": "895587ee181c79e6db2795f2be74a2655e3a6f215dc934e71317b7f72f03ff18"
       },
       {
         "case_id": "boundary_two_column",
-        "ok": true,
         "deterministic": true,
+        "layout": "two_column",
+        "marker_positions": {
+          "LEFTCOL_END": 327,
+          "LEFTCOL_START": 0,
+          "RIGHTCOL_END": 604,
+          "RIGHTCOL_START": 346,
+          "TWOCOL_PAGE2_LEFT_END": 707,
+          "TWOCOL_PAGE2_RIGHT_END": 784
+        },
+        "ok": true,
+        "ordered": true,
+        "per_run_ok": true,
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "FOOTER_TEXTBOX"
+            ],
+            "elapsed_seconds": 35.3,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "论文未识别到图或表，证据页只能引用章节与数字",
+              "TWO_COLUMN_COLUMN_BLOCK_ORDER",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 5,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 5,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 3,
+            "pdf_actual_pages": 3,
+            "pdf_page_count": 3,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
+            "snapshot_sha": "631614e0ab4ab904f3859bbb43465a615f21d909afcae8ad577d6bd5493e110c",
             "status": "ok",
-            "pages": 3,
-            "pdf_page_count": 3,
-            "pdf_actual_pages": 3,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 19.5
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_two_column/run1"
           },
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "FOOTER_TEXTBOX"
+            ],
+            "elapsed_seconds": 35.0,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "论文未识别到图或表，证据页只能引用章节与数字",
+              "TWO_COLUMN_COLUMN_BLOCK_ORDER",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 5,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 5,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 3,
+            "pdf_actual_pages": 3,
+            "pdf_page_count": 3,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
+            "snapshot_sha": "631614e0ab4ab904f3859bbb43465a615f21d909afcae8ad577d6bd5493e110c",
             "status": "ok",
-            "pages": 3,
-            "pdf_page_count": 3,
-            "pdf_actual_pages": 3,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 19.2
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_two_column/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "ok",
-            "pages": 3,
-            "pdf_page_count": 3,
-            "pdf_actual_pages": 3,
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "FOOTER_TEXTBOX"
+            ],
+            "elapsed_seconds": 27.1,
             "failures": [],
             "guard": true,
-            "elapsed_seconds": 19.1
+            "limits": [
+              "论文未识别到图或表，证据页只能引用章节与数字",
+              "TWO_COLUMN_COLUMN_BLOCK_ORDER",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 5,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 5,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 3,
+            "pdf_actual_pages": 3,
+            "pdf_page_count": 3,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "631614e0ab4ab904f3859bbb43465a615f21d909afcae8ad577d6bd5493e110c",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_two_column/run3"
           }
-        ]
+        ],
+        "snapshot_sha": "631614e0ab4ab904f3859bbb43465a615f21d909afcae8ad577d6bd5493e110c"
       },
       {
         "case_id": "boundary_tables_unsupported",
-        "ok": true,
+        "crop_pages_ok": [
+          true,
+          true,
+          true
+        ],
         "deterministic": true,
+        "failures": [],
+        "limits": [
+          "TABLE_CROP_AS_IMAGE",
+          "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+        ],
+        "native_tables": 0,
+        "ok": true,
+        "per_run_ok": true,
+        "reasons_text": "CROSS_PAGE_TABLE|EMPTY_CELL_OR_MERGED_SPAN|MULTI_LEVEL_HEADER|ROW_CELL_COUNT_MISMATCH_OR_MERGED_CELL",
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
+            ],
+            "elapsed_seconds": 35.3,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 0,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4992,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 0,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 7.4226,
+                    "ratio_error": 0.0031,
+                    "source_ratio": 7.4195
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 5,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 13.1099,
+                    "ratio_error": 0.0022,
+                    "source_ratio": 13.1121
+                  }
+                ],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 6,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 9.4402,
+                    "ratio_error": 0.007,
+                    "source_ratio": 9.4472
+                  }
+                ],
+                "rendered_bullets": 5,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
-            "status": "partial",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
-            "failures": [
-              "TABLE_UNSUPPORTED",
-              "TABLE_UNSUPPORTED",
-              "TABLE_UNSUPPORTED"
-            ],
-            "guard": true,
-            "elapsed_seconds": 21.9
+            "snapshot_sha": "35bea98d67647f2c02ce214be2f4c60ddf697d2338bd163f36e84997c4bba8ae",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_tables_unsupported/run1"
           },
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
+            ],
+            "elapsed_seconds": 34.3,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 0,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4992,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 0,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 7.4226,
+                    "ratio_error": 0.0031,
+                    "source_ratio": 7.4195
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 5,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 13.1099,
+                    "ratio_error": 0.0022,
+                    "source_ratio": 13.1121
+                  }
+                ],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 6,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 9.4402,
+                    "ratio_error": 0.007,
+                    "source_ratio": 9.4472
+                  }
+                ],
+                "rendered_bullets": 5,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
-            "status": "partial",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
-            "failures": [
-              "TABLE_UNSUPPORTED",
-              "TABLE_UNSUPPORTED",
-              "TABLE_UNSUPPORTED"
-            ],
-            "guard": true,
-            "elapsed_seconds": 21.9
+            "snapshot_sha": "35bea98d67647f2c02ce214be2f4c60ddf697d2338bd163f36e84997c4bba8ae",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_tables_unsupported/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "partial",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
-            "failures": [
-              "TABLE_UNSUPPORTED",
-              "TABLE_UNSUPPORTED",
-              "TABLE_UNSUPPORTED"
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
             ],
+            "elapsed_seconds": 33.0,
+            "failures": [],
             "guard": true,
-            "elapsed_seconds": 20.1
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 0,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.4992,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.4982
+                  }
+                ],
+                "rendered_bullets": 0,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 7.4226,
+                    "ratio_error": 0.0031,
+                    "source_ratio": 7.4195
+                  }
+                ],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 5,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 13.1099,
+                    "ratio_error": 0.0022,
+                    "source_ratio": 13.1121
+                  }
+                ],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 5,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 6,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 9.4402,
+                    "ratio_error": 0.007,
+                    "source_ratio": 9.4472
+                  }
+                ],
+                "rendered_bullets": 5,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 6,
+            "pdf_actual_pages": 6,
+            "pdf_page_count": 6,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "35bea98d67647f2c02ce214be2f4c60ddf697d2338bd163f36e84997c4bba8ae",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_tables_unsupported/run3"
           }
-        ]
+        ],
+        "snapshot_sha": "35bea98d67647f2c02ce214be2f4c60ddf697d2338bd163f36e84997c4bba8ae",
+        "table_modes": [
+          "image_crop",
+          "image_crop",
+          "image_crop"
+        ],
+        "table_reasons": {
+          "1": [
+            "MULTI_LEVEL_HEADER"
+          ],
+          "2": [
+            "ROW_CELL_COUNT_MISMATCH_OR_MERGED_CELL",
+            "EMPTY_CELL_OR_MERGED_SPAN"
+          ],
+          "3": [
+            "CROSS_PAGE_TABLE"
+          ]
+        }
       },
       {
+        "bad_deviations": [],
         "case_id": "boundary_long_bullet",
-        "ok": true,
         "deterministic": true,
+        "deviations": [
+          "BODY_BOX_RESIZED",
+          "BULLET_SPLIT",
+          "CAPTION_TEXTBOX",
+          "FOOTER_TEXTBOX",
+          "PICTURE_NO_PLACEHOLDER"
+        ],
+        "ok": true,
+        "page4_text": "1 结果实验表明样品A在0.63 g/L投加量下处理12.450 min后去除率达到96.4%，循环3次后保持92.3%，样品B在0.71 g/L下达到91.8%，样品C在0.8 g/L下为89.7%，相对标准偏差均低于2.5%。",
+        "per_run_ok": true,
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "BULLET_SPLIT",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER"
+            ],
+            "elapsed_seconds": 32.1,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.5098,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.5108
+                  }
+                ],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
+            "snapshot_sha": "58149eb65dbed704854cb8b4e9f6d9e3574f863f7c3c720107ea9bf81fc620e7",
             "status": "ok",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 20.7
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_long_bullet/run1"
           },
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "BULLET_SPLIT",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER"
+            ],
+            "elapsed_seconds": 32.7,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.5098,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.5108
+                  }
+                ],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
+            "snapshot_sha": "58149eb65dbed704854cb8b4e9f6d9e3574f863f7c3c720107ea9bf81fc620e7",
             "status": "ok",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
-            "failures": [],
-            "guard": true,
-            "elapsed_seconds": 22.6
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_long_bullet/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "ok",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "BULLET_SPLIT",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER"
+            ],
+            "elapsed_seconds": 31.9,
             "failures": [],
             "guard": true,
-            "elapsed_seconds": 22.3
+            "limits": [
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "method",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": true,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "BULLET_SPLIT",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 4,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 3.5098,
+                    "ratio_error": 0.001,
+                    "source_ratio": 3.5108
+                  }
+                ],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "58149eb65dbed704854cb8b4e9f6d9e3574f863f7c3c720107ea9bf81fc620e7",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/boundary_long_bullet/run3"
           }
-        ]
+        ],
+        "snapshot_sha": "58149eb65dbed704854cb8b4e9f6d9e3574f863f7c3c720107ea9bf81fc620e7",
+        "split_pages": [
+          4
+        ],
+        "tokens_missing": []
       },
       {
         "case_id": "neg_table_caption_cross_page",
-        "ok": true,
+        "crop_ok": true,
         "deterministic": true,
+        "failures": [],
+        "limits": [
+          "TABLE_CROP_AS_IMAGE",
+          "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+        ],
+        "native_tables": 0,
+        "ok": true,
+        "per_run_ok": true,
+        "reasons": [
+          "CROSS_PAGE_TABLE",
+          "CROSS_PAGE_TABLE_CAPTION"
+        ],
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
+            ],
+            "elapsed_seconds": 30.0,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 1.178,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 1.1782
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
-            "status": "partial",
-            "pages": 4,
-            "pdf_page_count": 4,
-            "pdf_actual_pages": 4,
-            "failures": [
-              "TABLE_UNSUPPORTED"
-            ],
-            "guard": true,
-            "elapsed_seconds": 19.8
+            "snapshot_sha": "709a9bf99dabb05f3668fb0b6712153c560f0cf84d8fbdb5a550054099e68cc8",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_caption_cross_page/run1"
           },
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
+            ],
+            "elapsed_seconds": 27.9,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 1.178,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 1.1782
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
-            "status": "partial",
-            "pages": 4,
-            "pdf_page_count": 4,
-            "pdf_actual_pages": 4,
-            "failures": [
-              "TABLE_UNSUPPORTED"
-            ],
-            "guard": true,
-            "elapsed_seconds": 19.1
+            "snapshot_sha": "709a9bf99dabb05f3668fb0b6712153c560f0cf84d8fbdb5a550054099e68cc8",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_caption_cross_page/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "partial",
-            "pages": 4,
-            "pdf_page_count": 4,
-            "pdf_actual_pages": 4,
-            "failures": [
-              "TABLE_UNSUPPORTED"
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
             ],
+            "elapsed_seconds": 29.9,
+            "failures": [],
             "guard": true,
-            "elapsed_seconds": 19.9
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 1.178,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 1.1782
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "709a9bf99dabb05f3668fb0b6712153c560f0cf84d8fbdb5a550054099e68cc8",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_caption_cross_page/run3"
           }
+        ],
+        "snapshot_sha": "709a9bf99dabb05f3668fb0b6712153c560f0cf84d8fbdb5a550054099e68cc8",
+        "table_modes": [
+          "image_crop"
         ]
       },
       {
         "case_id": "neg_table_image_only",
-        "ok": true,
+        "crop_ok": true,
         "deterministic": true,
+        "failures": [],
+        "limits": [
+          "TABLE_CROP_AS_IMAGE",
+          "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+        ],
+        "native_tables": 0,
+        "ok": true,
+        "per_run_ok": true,
+        "reasons": [
+          "IMAGE_ONLY_TABLE"
+        ],
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
+            ],
+            "elapsed_seconds": 32.3,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 1.5269,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 1.5271
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
-            "status": "partial",
-            "pages": 4,
-            "pdf_page_count": 4,
-            "pdf_actual_pages": 4,
-            "failures": [
-              "TABLE_UNSUPPORTED"
-            ],
-            "guard": true,
-            "elapsed_seconds": 19.5
+            "snapshot_sha": "4129cf2a37bcaa3063dc5986b95047df495406e371bd8840bfe18effd7e36815",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_image_only/run1"
           },
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
+            ],
+            "elapsed_seconds": 31.4,
+            "failures": [],
+            "guard": true,
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 1.5269,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 1.5271
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
-            "status": "partial",
-            "pages": 4,
-            "pdf_page_count": 4,
-            "pdf_actual_pages": 4,
-            "failures": [
-              "TABLE_UNSUPPORTED"
-            ],
-            "guard": true,
-            "elapsed_seconds": 19.5
+            "snapshot_sha": "4129cf2a37bcaa3063dc5986b95047df495406e371bd8840bfe18effd7e36815",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_image_only/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "partial",
-            "pages": 4,
-            "pdf_page_count": 4,
-            "pdf_actual_pages": 4,
-            "failures": [
-              "TABLE_UNSUPPORTED"
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "PICTURE_NO_PLACEHOLDER",
+              "TABLE_CROP_AS_IMAGE"
             ],
+            "elapsed_seconds": 29.1,
+            "failures": [],
             "guard": true,
-            "elapsed_seconds": 21.4
+            "limits": [
+              "TABLE_CROP_AS_IMAGE",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "TABLE_CROP_AS_IMAGE",
+                  "BODY_BOX_RESIZED",
+                  "PICTURE_NO_PLACEHOLDER",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": true,
+                "index": 3,
+                "overflow": false,
+                "pictures": [
+                  {
+                    "name": "Picture 3",
+                    "ratio": 1.5269,
+                    "ratio_error": 0.0002,
+                    "source_ratio": 1.5271
+                  }
+                ],
+                "rendered_bullets": 1,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "4129cf2a37bcaa3063dc5986b95047df495406e371bd8840bfe18effd7e36815",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_image_only/run3"
           }
+        ],
+        "snapshot_sha": "4129cf2a37bcaa3063dc5986b95047df495406e371bd8840bfe18effd7e36815",
+        "table_modes": [
+          "image_crop"
         ]
       },
       {
+        "audit_failure_codes": [
+          "SOURCE_TRACE_INCOMPLETE",
+          "TABLE_REF_UNRESOLVED"
+        ],
         "case_id": "neg_table_ref_missing",
-        "ok": true,
         "deterministic": true,
+        "failures": [
+          "TABLE_REF_UNRESOLVED",
+          "SOURCE_TRACE_INCOMPLETE"
+        ],
+        "limits": [
+          "TABLE_REF_UNRESOLVED:9",
+          "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei",
+          "TABLE_REF_UNRESOLVED",
+          "AUDIT_WARNING:SOURCE_TRACE_INCOMPLETE",
+          "AUDIT_WARNING:TABLE_REF_UNRESOLVED"
+        ],
+        "native_tables": 1,
+        "ok": true,
+        "per_run_ok": true,
         "runs": [
           {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 28.0,
+            "failures": [
+              "TABLE_REF_UNRESOLVED",
+              "SOURCE_TRACE_INCOMPLETE"
+            ],
+            "guard": true,
+            "limits": [
+              "TABLE_REF_UNRESOLVED:9",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei",
+              "TABLE_REF_UNRESOLVED",
+              "AUDIT_WARNING:SOURCE_TRACE_INCOMPLETE",
+              "AUDIT_WARNING:TABLE_REF_UNRESOLVED"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 3,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 1,
-            "rc": 0,
-            "status": "partial",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
+            "snapshot_sha": "a349ff7a1f93d9b151cfdec5c1f71b02e3fb70a6d43d68869fac2cab3437ba83",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_ref_missing/run1"
+          },
+          {
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 26.6,
             "failures": [
               "TABLE_REF_UNRESOLVED",
               "SOURCE_TRACE_INCOMPLETE"
             ],
             "guard": true,
-            "elapsed_seconds": 20.2
-          },
-          {
+            "limits": [
+              "TABLE_REF_UNRESOLVED:9",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei",
+              "TABLE_REF_UNRESOLVED",
+              "AUDIT_WARNING:SOURCE_TRACE_INCOMPLETE",
+              "AUDIT_WARNING:TABLE_REF_UNRESOLVED"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 3,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
             "run": 2,
-            "rc": 0,
-            "status": "partial",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
-            "failures": [
-              "TABLE_REF_UNRESOLVED",
-              "SOURCE_TRACE_INCOMPLETE"
-            ],
-            "guard": true,
-            "elapsed_seconds": 19.7
+            "snapshot_sha": "a349ff7a1f93d9b151cfdec5c1f71b02e3fb70a6d43d68869fac2cab3437ba83",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_ref_missing/run2"
           },
           {
-            "run": 3,
-            "rc": 0,
-            "status": "partial",
-            "pages": 5,
-            "pdf_page_count": 5,
-            "pdf_actual_pages": 5,
+            "deviations": [
+              "BODY_BOX_RESIZED",
+              "CAPTION_TEXTBOX",
+              "FOOTER_TEXTBOX",
+              "TABLE_INSERTED"
+            ],
+            "elapsed_seconds": 26.2,
             "failures": [
               "TABLE_REF_UNRESOLVED",
               "SOURCE_TRACE_INCOMPLETE"
             ],
             "guard": true,
-            "elapsed_seconds": 19.2
+            "limits": [
+              "TABLE_REF_UNRESOLVED:9",
+              "FONT_FALLBACK:FONT_NOT_INSTALLED:Microsoft YaHei",
+              "TABLE_REF_UNRESOLVED",
+              "AUDIT_WARNING:SOURCE_TRACE_INCOMPLETE",
+              "AUDIT_WARNING:TABLE_REF_UNRESOLVED"
+            ],
+            "overflow_pages": [],
+            "page_records": [
+              {
+                "bullet_split": false,
+                "bullets": 1,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 1,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 1,
+                "role": "cover",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 3,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 2,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 3,
+                "role": "problem",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "TABLE_INSERTED",
+                  "CAPTION_TEXTBOX",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 3,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "evidence",
+                "status": "ok",
+                "table": {
+                  "cols": 3,
+                  "rows": 3,
+                  "tables": 1
+                }
+              },
+              {
+                "bullet_split": false,
+                "bullets": 4,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 4,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 4,
+                "role": "evidence",
+                "status": "ok",
+                "table": null
+              },
+              {
+                "bullet_split": false,
+                "bullets": 2,
+                "coverage": 1.0,
+                "deviation_codes": [
+                  "BODY_BOX_RESIZED",
+                  "FOOTER_TEXTBOX"
+                ],
+                "fit": "ok",
+                "has_picture": false,
+                "index": 5,
+                "overflow": false,
+                "pictures": [],
+                "rendered_bullets": 2,
+                "role": "conclusion",
+                "status": "ok",
+                "table": null
+              }
+            ],
+            "pages": 5,
+            "pdf_actual_pages": 5,
+            "pdf_page_count": 5,
+            "rc": 0,
+            "run": 3,
+            "snapshot_sha": "a349ff7a1f93d9b151cfdec5c1f71b02e3fb70a6d43d68869fac2cab3437ba83",
+            "status": "ok",
+            "work": "<work>/runs/test_c7b_boundary/boundary/neg_table_ref_missing/run3"
           }
+        ],
+        "snapshot_sha": "a349ff7a1f93d9b151cfdec5c1f71b02e3fb70a6d43d68869fac2cab3437ba83",
+        "status_detail": {
+          "actual_pages": 5,
+          "audit_failure_codes": [
+            "SOURCE_TRACE_INCOMPLETE",
+            "TABLE_REF_UNRESOLVED"
+          ],
+          "audit_status": "warnings",
+          "blocking_codes": [],
+          "delivery_status": "ok",
+          "export_unverified": false,
+          "failure_codes": [
+            "TABLE_REF_UNRESOLVED",
+            "SOURCE_TRACE_INCOMPLETE"
+          ],
+          "policy": "failed=无有效输出或硬输入错误；partial=有效成稿存在真实交付硬缺陷；ok=有效成稿且无交付硬缺陷，辅助审计与导出验证限制记入 warnings/audit_failures/verification_limited",
+          "status": "ok",
+          "target_pages": null,
+          "valid_pdf": true,
+          "valid_pptx": true,
+          "verification_status": "verified",
+          "warning_codes": [
+            "SOURCE_TRACE_INCOMPLETE",
+            "TABLE_REF_UNRESOLVED"
+          ]
+        },
+        "warning_codes": [
+          "SOURCE_TRACE_INCOMPLETE",
+          "TABLE_REF_UNRESOLVED"
         ]
+      }
+    ],
+    "checks": [
+      {
+        "check": "boundary:boundary_4x3",
+        "ok": true
+      },
+      {
+        "check": "boundary:boundary_english",
+        "ok": true
+      },
+      {
+        "check": "boundary:boundary_two_column",
+        "ok": true
+      },
+      {
+        "check": "boundary:boundary_tables_unsupported",
+        "ok": true
+      },
+      {
+        "check": "boundary:boundary_long_bullet",
+        "ok": true
+      },
+      {
+        "check": "boundary:neg_table_caption_cross_page",
+        "ok": true
+      },
+      {
+        "check": "boundary:neg_table_image_only",
+        "ok": true
+      },
+      {
+        "check": "boundary:neg_table_ref_missing",
+        "ok": true
       }
     ]
   },
   "independent_assertions": {
     "entry": "selftest/independent_assertions.py",
+    "imports_generator": false,
     "passed": 19,
     "failed": 0,
-    "elapsed_seconds": 27.91,
+    "ok": true,
+    "elapsed_seconds": 89.01,
     "assertions": [
       {
         "id": "case_exp_12p:current_run_paths",
+        "category": "current_run_paths",
+        "case_id": "case_exp_12p",
         "pass": true,
-        "category": "current_run_paths"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/case_exp_12p",
+          "<work>/runs/test_c7b_indep/case_exp_12p/result.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/paper_index.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/page_plan.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/evidence_map.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/deck.pptx",
+          "<work>/runs/test_c7b_indep/case_exp_12p/deck.pdf"
+        ],
+        "detail": {
+          "problems": [],
+          "p2_issues": [],
+          "cover_title_subtitle_gap_pptx_pt": 18.0,
+          "cover_title_pdf_next_text_gap_pt": 48.7
+        }
       },
       {
         "id": "case_exp_12p:evidence_map_coverage",
+        "category": "evidence_map_coverage",
+        "case_id": "case_exp_12p",
         "pass": true,
-        "category": "evidence_map_coverage"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/case_exp_12p/evidence_map.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/page_plan.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/paper_index.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/result.json"
+        ],
+        "detail": {
+          "pages": 8,
+          "global_coverage": 1.0,
+          "missing_anchor_ids": [],
+          "empty_pages": [],
+          "low_pages": [],
+          "quote_page_bad": [],
+          "slot_fill_rate": 1.0,
+          "content_coverage": 1.0
+        }
       },
       {
         "id": "case_exp_12p:number_figure_consistency",
+        "category": "number_figure_consistency",
+        "case_id": "case_exp_12p",
         "pass": true,
-        "category": "number_figure_consistency"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/case_exp_12p/result.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/paper_index.json",
+          "<work>/runs/test_c7b_indep/case_exp_12p/page_plan.json"
+        ],
+        "detail": {
+          "number_pass": true,
+          "numbers_total": 59,
+          "numbers_verbatim": 59,
+          "missing_numbers": [],
+          "caption_number_mismatches": [],
+          "plan_tokens": [
+            "1",
+            "40%",
+            "2",
+            "500",
+            "8",
+            "2460",
+            "2600",
+            "30",
+            "80",
+            "4",
+            "105",
+            "12",
+            "400",
+            "300",
+            "100",
+            "20",
+            "3",
+            "0.22",
+            "25.3",
+            "512",
+            "6.8",
+            "435",
+            "2.85",
+            "0.2",
+            "0.5",
+            "71.5%",
+            "98.6%",
+            "0.8",
+            "94.2%",
+            "5.6",
+            "3.2",
+            "36.2%",
+            "62.4%",
+            "18.7%",
+            "11.5%",
+            "91.3%",
+            "0.05",
+            "3.3",
+            "3.1",
+            "120",
+            "31.2"
+          ],
+          "missing_tokens_in_anchors": [],
+          "figure_refs_total": 8,
+          "index_figures": 3,
+          "index_tables": 1,
+          "ref_num_bad": [],
+          "figure_ref_audit_ok": true,
+          "figure_ref_audit": {
+            "asset_ref_pass_rate": 1.0,
+            "asset_refs_resolved": 8,
+            "asset_refs_total": 8,
+            "caption_number_mismatches": [],
+            "figure_refs_resolved": 4,
+            "figure_refs_total": 4,
+            "number_duplicates": [],
+            "numbering_ok": true,
+            "table_refs_resolved": 4,
+            "table_refs_total": 4
+          },
+          "unresolved_refs": [],
+          "index_caption_bad": []
+        }
       },
       {
         "id": "case_exp_12p:notes_not_copy_body",
+        "category": "notes_not_copy_body",
+        "case_id": "case_exp_12p",
         "pass": true,
-        "category": "notes_not_copy_body"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/case_exp_12p/deck.pptx",
+          "<work>/runs/test_c7b_indep/case_exp_12p/result.json"
+        ],
+        "detail": {
+          "pptx_pages": 8,
+          "notes_audit_pass": true,
+          "duplicate_count": 0,
+          "bad_pages": [],
+          "rows": [
+            {
+              "page": 1,
+              "notes_chars": 100,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 2,
+              "notes_chars": 86,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 3,
+              "notes_chars": 98,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 4,
+              "notes_chars": 87,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 5,
+              "notes_chars": 86,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 6,
+              "notes_chars": 86,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 7,
+              "notes_chars": 107,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 8,
+              "notes_chars": 87,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            }
+          ]
+        }
       },
       {
         "id": "boundary_4x3:current_run_paths",
+        "category": "current_run_paths",
+        "case_id": "boundary_4x3",
         "pass": true,
-        "category": "current_run_paths"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_4x3",
+          "<work>/runs/test_c7b_indep/boundary_4x3/result.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/page_plan.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/evidence_map.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/deck.pptx",
+          "<work>/runs/test_c7b_indep/boundary_4x3/deck.pdf"
+        ],
+        "detail": {
+          "problems": [],
+          "p2_issues": [],
+          "cover_title_subtitle_gap_pptx_pt": 18.0,
+          "cover_title_pdf_next_text_gap_pt": 45.3
+        }
       },
       {
         "id": "boundary_4x3:evidence_map_coverage",
+        "category": "evidence_map_coverage",
+        "case_id": "boundary_4x3",
         "pass": true,
-        "category": "evidence_map_coverage"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_4x3/evidence_map.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/page_plan.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/result.json"
+        ],
+        "detail": {
+          "pages": 6,
+          "global_coverage": 1.0,
+          "missing_anchor_ids": [],
+          "empty_pages": [],
+          "low_pages": [],
+          "quote_page_bad": [],
+          "slot_fill_rate": 1.0,
+          "content_coverage": 1.0
+        }
       },
       {
         "id": "boundary_4x3:number_figure_consistency",
+        "category": "number_figure_consistency",
+        "case_id": "boundary_4x3",
         "pass": true,
-        "category": "number_figure_consistency"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_4x3/result.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/page_plan.json"
+        ],
+        "detail": {
+          "number_pass": true,
+          "numbers_total": 40,
+          "numbers_verbatim": 40,
+          "missing_numbers": [],
+          "caption_number_mismatches": [],
+          "plan_tokens": [
+            "4",
+            "3",
+            "0.63",
+            "12.450",
+            "96.4%",
+            "92.3%",
+            "1",
+            "0.5",
+            "0.8",
+            "12.8",
+            "83.6",
+            "80.2",
+            "96.4",
+            "92.3",
+            "94.1",
+            "89.7"
+          ],
+          "missing_tokens_in_anchors": [],
+          "figure_refs_total": 4,
+          "index_figures": 1,
+          "index_tables": 1,
+          "ref_num_bad": [],
+          "figure_ref_audit_ok": true,
+          "figure_ref_audit": {
+            "asset_ref_pass_rate": 1.0,
+            "asset_refs_resolved": 4,
+            "asset_refs_total": 4,
+            "caption_number_mismatches": [],
+            "figure_refs_resolved": 2,
+            "figure_refs_total": 2,
+            "number_duplicates": [],
+            "numbering_ok": true,
+            "table_refs_resolved": 2,
+            "table_refs_total": 2
+          },
+          "unresolved_refs": [],
+          "index_caption_bad": []
+        }
       },
       {
         "id": "boundary_4x3:notes_not_copy_body",
+        "category": "notes_not_copy_body",
+        "case_id": "boundary_4x3",
         "pass": true,
-        "category": "notes_not_copy_body"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_4x3/deck.pptx",
+          "<work>/runs/test_c7b_indep/boundary_4x3/result.json"
+        ],
+        "detail": {
+          "pptx_pages": 6,
+          "notes_audit_pass": true,
+          "duplicate_count": 0,
+          "bad_pages": [],
+          "rows": [
+            {
+              "page": 1,
+              "notes_chars": 109,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 2,
+              "notes_chars": 87,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 3,
+              "notes_chars": 88,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 4,
+              "notes_chars": 87,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 5,
+              "notes_chars": 117,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 6,
+              "notes_chars": 115,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            }
+          ]
+        }
       },
       {
         "id": "boundary_english:current_run_paths",
+        "category": "current_run_paths",
+        "case_id": "boundary_english",
         "pass": true,
-        "category": "current_run_paths"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_english",
+          "<work>/runs/test_c7b_indep/boundary_english/result.json",
+          "<work>/runs/test_c7b_indep/boundary_english/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_english/page_plan.json",
+          "<work>/runs/test_c7b_indep/boundary_english/evidence_map.json",
+          "<work>/runs/test_c7b_indep/boundary_english/deck.pptx",
+          "<work>/runs/test_c7b_indep/boundary_english/deck.pdf"
+        ],
+        "detail": {
+          "problems": [],
+          "p2_issues": [],
+          "cover_title_subtitle_gap_pptx_pt": 18.0,
+          "cover_title_pdf_next_text_gap_pt": 45.3
+        }
       },
       {
         "id": "boundary_english:evidence_map_coverage",
+        "category": "evidence_map_coverage",
+        "case_id": "boundary_english",
         "pass": true,
-        "category": "evidence_map_coverage"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_english/evidence_map.json",
+          "<work>/runs/test_c7b_indep/boundary_english/page_plan.json",
+          "<work>/runs/test_c7b_indep/boundary_english/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_english/result.json"
+        ],
+        "detail": {
+          "pages": 6,
+          "global_coverage": 1.0,
+          "missing_anchor_ids": [],
+          "empty_pages": [],
+          "low_pages": [],
+          "quote_page_bad": [],
+          "slot_fill_rate": 1.0,
+          "content_coverage": 1.0
+        }
       },
       {
         "id": "boundary_english:number_figure_consistency",
+        "category": "number_figure_consistency",
+        "case_id": "boundary_english",
         "pass": true,
-        "category": "number_figure_consistency"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_english/result.json",
+          "<work>/runs/test_c7b_indep/boundary_english/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_english/page_plan.json"
+        ],
+        "detail": {
+          "number_pass": true,
+          "numbers_total": 7,
+          "numbers_verbatim": 7,
+          "missing_numbers": [],
+          "caption_number_mismatches": [],
+          "plan_tokens": [
+            "1",
+            "2",
+            "0.5",
+            "0.63",
+            "0.8",
+            "12.450",
+            "25",
+            "96.4%",
+            "4"
+          ],
+          "missing_tokens_in_anchors": [],
+          "figure_refs_total": 4,
+          "index_figures": 1,
+          "index_tables": 1,
+          "ref_num_bad": [],
+          "figure_ref_audit_ok": true,
+          "figure_ref_audit": {
+            "asset_ref_pass_rate": 1.0,
+            "asset_refs_resolved": 4,
+            "asset_refs_total": 4,
+            "caption_number_mismatches": [],
+            "figure_refs_resolved": 1,
+            "figure_refs_total": 1,
+            "number_duplicates": [],
+            "numbering_ok": true,
+            "table_refs_resolved": 3,
+            "table_refs_total": 3
+          },
+          "unresolved_refs": [],
+          "index_caption_bad": []
+        }
       },
       {
         "id": "boundary_english:notes_not_copy_body",
+        "category": "notes_not_copy_body",
+        "case_id": "boundary_english",
         "pass": true,
-        "category": "notes_not_copy_body"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_english/deck.pptx",
+          "<work>/runs/test_c7b_indep/boundary_english/result.json"
+        ],
+        "detail": {
+          "pptx_pages": 6,
+          "notes_audit_pass": true,
+          "duplicate_count": 0,
+          "bad_pages": [],
+          "rows": [
+            {
+              "page": 1,
+              "notes_chars": 191,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 2,
+              "notes_chars": 191,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 3,
+              "notes_chars": 191,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 4,
+              "notes_chars": 191,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 5,
+              "notes_chars": 191,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 6,
+              "notes_chars": 191,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            }
+          ]
+        }
       },
       {
         "id": "boundary_long_bullet:current_run_paths",
+        "category": "current_run_paths",
+        "case_id": "boundary_long_bullet",
         "pass": true,
-        "category": "current_run_paths"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_long_bullet",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/result.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/page_plan.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/evidence_map.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/deck.pptx",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/deck.pdf"
+        ],
+        "detail": {
+          "problems": [],
+          "p2_issues": [],
+          "cover_title_subtitle_gap_pptx_pt": 18.0,
+          "cover_title_pdf_next_text_gap_pt": 45.3
+        }
       },
       {
         "id": "boundary_long_bullet:evidence_map_coverage",
+        "category": "evidence_map_coverage",
+        "case_id": "boundary_long_bullet",
         "pass": true,
-        "category": "evidence_map_coverage"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/evidence_map.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/page_plan.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/result.json"
+        ],
+        "detail": {
+          "pages": 5,
+          "global_coverage": 1.0,
+          "missing_anchor_ids": [],
+          "empty_pages": [],
+          "low_pages": [],
+          "quote_page_bad": [],
+          "slot_fill_rate": 1.0,
+          "content_coverage": 1.0
+        }
       },
       {
         "id": "boundary_long_bullet:number_figure_consistency",
+        "category": "number_figure_consistency",
+        "case_id": "boundary_long_bullet",
         "pass": true,
-        "category": "number_figure_consistency"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/result.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/page_plan.json"
+        ],
+        "detail": {
+          "number_pass": true,
+          "numbers_total": 34,
+          "numbers_verbatim": 34,
+          "missing_numbers": [],
+          "caption_number_mismatches": [],
+          "plan_tokens": [
+            "0.63",
+            "12.450",
+            "96.4%",
+            "2",
+            "3",
+            "5.0",
+            "30.0",
+            "25.0",
+            "0.5",
+            "0.71",
+            "0.8",
+            "1",
+            "92.3%",
+            "91.8%",
+            "89.7%",
+            "2.5%"
+          ],
+          "missing_tokens_in_anchors": [],
+          "figure_refs_total": 1,
+          "index_figures": 1,
+          "index_tables": 0,
+          "ref_num_bad": [],
+          "figure_ref_audit_ok": true,
+          "figure_ref_audit": {
+            "asset_ref_pass_rate": 1.0,
+            "asset_refs_resolved": 1,
+            "asset_refs_total": 1,
+            "caption_number_mismatches": [],
+            "figure_refs_resolved": 1,
+            "figure_refs_total": 1,
+            "number_duplicates": [],
+            "numbering_ok": true,
+            "table_refs_resolved": 0,
+            "table_refs_total": 0
+          },
+          "unresolved_refs": [],
+          "index_caption_bad": []
+        }
       },
       {
         "id": "boundary_long_bullet:notes_not_copy_body",
+        "category": "notes_not_copy_body",
+        "case_id": "boundary_long_bullet",
         "pass": true,
-        "category": "notes_not_copy_body"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/deck.pptx",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/result.json"
+        ],
+        "detail": {
+          "pptx_pages": 5,
+          "notes_audit_pass": true,
+          "duplicate_count": 0,
+          "bad_pages": [],
+          "rows": [
+            {
+              "page": 1,
+              "notes_chars": 114,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 2,
+              "notes_chars": 86,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 3,
+              "notes_chars": 88,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 4,
+              "notes_chars": 87,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            },
+            {
+              "page": 5,
+              "notes_chars": 115,
+              "overlap_ngrams": 0,
+              "notes_present": true
+            }
+          ]
+        }
       },
       {
         "id": "boundary_4x3:slide_ratio_and_anchors",
+        "category": "boundary_contract",
+        "case_id": "boundary_4x3",
         "pass": true,
-        "category": "boundary_contract"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_4x3/result.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/paper_index.json",
+          "<work>/runs/test_c7b_indep/boundary_4x3/page_plan.json"
+        ],
+        "detail": {
+          "slide_size": [
+            720.0,
+            540.0
+          ],
+          "ratio": 1.3333,
+          "anchors": [
+            "eq:1",
+            "fig:1",
+            "sec:1",
+            "sec:2",
+            "sec:3",
+            "sec:摘要",
+            "tab:1"
+          ],
+          "failures": []
+        }
       },
       {
         "id": "boundary_english:english_only_no_cjk",
+        "category": "boundary_contract",
+        "case_id": "boundary_english",
         "pass": true,
-        "category": "boundary_contract"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_english/deck.pdf",
+          "<work>/runs/test_c7b_indep/boundary_english/result.json"
+        ],
+        "detail": {
+          "pdf_cjk_chars": 0,
+          "failures": []
+        }
       },
       {
         "id": "boundary_long_bullet:bullet_split_keeps_tokens",
+        "category": "boundary_contract",
+        "case_id": "boundary_long_bullet",
         "pass": true,
-        "category": "boundary_contract"
+        "inputs": [
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/deck.pptx",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/build_report.json",
+          "<work>/runs/test_c7b_indep/boundary_long_bullet/result.json"
+        ],
+        "detail": {
+          "split_pages": [
+            4
+          ],
+          "deviations": [
+            "BODY_BOX_RESIZED",
+            "BULLET_SPLIT",
+            "CAPTION_TEXTBOX",
+            "FOOTER_TEXTBOX",
+            "PICTURE_NO_PLACEHOLDER"
+          ],
+          "missing_tokens": [],
+          "bad_deviations": []
+        }
       }
     ]
   },
   "evidence_index": {
-    "version": "v0.7.11",
+    "version": "v0.7.16",
     "package_internal": true,
     "note": "不引用包外 evidence 目录；所有证据由包内入口在当前 --out 运行目录生成，以下为当前脚本 SHA256。",
     "commands": [
@@ -750,21 +4710,24 @@
       "compliance.json"
     ],
     "key_file_sha256": {
-      "SKILL.md": "e88d582fa8fb187dcd5eb7f28a7496baa99dcbd5f6e8c709e806c02bfb922dc3",
-      "scripts/paper_index.py": "2f1c8a46592685aa9fc5f3644e923e3f722fa01798c1fcaf371992d4ea1eb9b7",
-      "scripts/page_plan.py": "517799379d53dc2e7bf71055fde66267077fdc13658abc19ae7c53d7f20968db",
-      "scripts/deck_build.py": "8d0edd922686fecae05b4e29c78e213da28b2976c676558fc24348acb2006c5e",
-      "scripts/make_result.py": "bb73cd78cb5c18e12dcd21eec914d1dd7ab6665408f4ce61bb40e8845cf72874",
-      "scripts/table_check.py": "1f97493429fb15784e8f2876a1c49d2e06511338e3a09b070edf3638d06fe134",
+      "SKILL.md": "27f7ab9720370e8fb3f7167733663cc944a1215f8453c38fb3a346c8b243b345",
+      "scripts/paper_index.py": "90ad8fdb7540081f0ea4dd914ccf5f63a6d7218de620c6376ac450d6344008a2",
+      "scripts/page_plan.py": "9831114d3a6871e75b66e96f3711a310047520043a9d49eccaf6dc627d81ae16",
+      "scripts/deck_build.py": "74234dcc167404530208c52fba159740ed953eda6720bf7a628bc4927dfcd998",
+      "scripts/make_result.py": "01a2bd23cfd8e8ed65118e3d177f687737d1d94cc65d978c028a7ddd386265d4",
+      "scripts/contract_guard.py": "d33ef10ac405c808f5cb299c7cf818d8efdb9c9f428ed6a99f80f5ff6a363746",
+      "scripts/table_check.py": "0fbce3953f72bf2b4c96796e76a56cf5a6d4f3e5a06fd1535b063cc6be6f2ed9",
       "scripts/source_trace.py": "e28417e89441c8063861d8506558b486796446f131ea08a4a133e443336944d1",
       "scripts/fit_check.py": "6e93b587f7ec5585a1bd11c0ca09bff1b5c3a6287fb31a9b45472ed334304f7d",
       "selftest/make_fixtures.py": "e08c1076afd33df7423d92ac2375beb33a6a1e21b9f0dc780828320a396a54c0",
-      "selftest/run_selftest.py": "09b8b7bdf9b07c83927a9ee521c2b9f0b1c3d3c12d1f426cfefba59cae049cae",
+      "selftest/run_selftest.py": "a055603fc6126e27046be364839bfa1b4f0e2db6283f0ed5c84a83567d113c02",
       "selftest/independent_assertions.py": "45a086aa62ee375a4b0fdec8c30bac6f29899686058f1452f2d668625cbf5316"
     },
     "superseded_versions": [
+      "v0.7.11",
       "v0.7.10",
       "v0.7.9"
     ]
-  }
+  },
+  "version": "v0.7.16"
 }

@@ -49,6 +49,10 @@ INFO_CODES = {
     "PICTURE_PLACEHOLDER_FILLED",
     "PICTURE_NO_PLACEHOLDER",
     "TABLE_INSERTED",
+    "TABLE_CROP_AS_IMAGE",
+    "TABLE_TEXT_UNAVAILABLE",
+    "FIGURE_UNAVAILABLE_NO_RENDERER",
+    "CAPTION_ONLY",
     "BULLET_SPLIT",
 }
 
@@ -537,15 +541,31 @@ def build(case, work, out_path):
             if not vis:
                 continue
             if vis.get("kind") == "tab" or str(vis.get("anchor_id") or "").startswith("tab:"):
-                tbl = table_from_index(index, vis.get("anchor_id"))
-                if tbl:
-                    table_items.append((vis, tbl))
+                tmode = vis.get("table_mode")
+                if tmode == "image_crop":
+                    a_path = work / vis.get("asset") if vis.get("asset") else None
+                    if a_path and a_path.exists():
+                        pic_items.append((vis, a_path))
+                        page_dev.append("TABLE_CROP_AS_IMAGE")
+                    else:
+                        page_dev.append("TABLE_DATA_MISSING")
+                elif tmode == "text_unavailable":
+                    page_dev.append("TABLE_TEXT_UNAVAILABLE")
                 else:
-                    page_dev.append("TABLE_DATA_MISSING")
+                    tbl = table_from_index(index, vis.get("anchor_id"))
+                    if tbl:
+                        table_items.append((vis, tbl))
+                    else:
+                        if vis.get("asset_status") == "unavailable_no_renderer" and not vis.get("asset"):
+                            page_dev.append("TABLE_TEXT_UNAVAILABLE")
+                        else:
+                            page_dev.append("TABLE_DATA_MISSING")
             else:
                 a_path = work / vis.get("asset") if vis.get("asset") else None
                 if a_path and a_path.exists():
                     pic_items.append((vis, a_path))
+                elif vis.get("asset_status") == "unavailable_no_renderer":
+                    page_dev.append("FIGURE_UNAVAILABLE_NO_RENDERER")
                 else:
                     page_dev.append("FIGURE_ASSET_MISSING")
         has_pic = bool(pic_items)
@@ -623,7 +643,13 @@ def build(case, work, out_path):
                 page_table = {"rows": nrows, "cols": ncols, "source": "text_grid"}
                 page_dev.append("TABLE_INSERTED")
 
-            if visuals and (has_pic or has_table):
+            caption_only = any(
+                v.get("table_mode") == "text_unavailable" or v.get("asset_status") == "unavailable_no_renderer"
+                for v in visuals
+            )
+            if visuals and (has_pic or has_table or caption_only):
+                if caption_only and not (has_pic or has_table):
+                    page_dev.append("CAPTION_ONLY")
                 caps = []
                 for v in visuals:
                     c = norm_space(v.get("caption") or "")
@@ -795,7 +821,11 @@ def main():
     ap.add_argument("--work", default="work")
     ap.add_argument("--out", default="work/deck.pptx")
     args = ap.parse_args()
-    case = common.load_case(args.case)
+    try:
+        case = common.load_case(args.case)
+    except common.CaseLoadError as exc:
+        print(json.dumps({"ok": False, "reason": exc.code, "detail": exc.detail}, ensure_ascii=False))
+        return 2
     case["_case_dir"] = str(Path(args.case).resolve().parent)
     work = Path(args.work).resolve()
     out = Path(args.out).resolve()

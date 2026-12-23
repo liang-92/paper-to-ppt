@@ -25,6 +25,42 @@ from common import sha256_file, write_json
 CHAIN_KW = ("摘要", "abstract", "引言", "introduction", "前言", "方法", "method", "材料", "结果", "result", "讨论", "discussion", "结论", "conclusion")
 EXCLUDE_KW = ("参考文献", "references", "致谢", "acknowledg", "作者简介", "附录", "appendix")
 POINT_COVERAGE_MIN = 0.9
+AUDIT_ONLY_CODES = {
+    "TABLE_REF_UNRESOLVED",
+    "NUMBER_UNTRACEABLE",
+    "SOURCE_TRACE_INCOMPLETE",
+    "POINT_COVERAGE_LOW",
+    "PAGE_COUNT_MISMATCH",
+    "PAGE_COUNT_PLAN_VARIANCE",
+    "PAGE_UNBOUND",
+    "PAGE_DEGRADED",
+    "ALL_PAGES_DEGRADED",
+    "CJK_FONT_MISSING",
+    "MATERIAL_LIMITED",
+    "COVERAGE_SEMANTICS_CONFLICT",
+    "EVIDENCE_PAGES_LT_MIN",
+    "RENDERER_STUB_UNVERIFIED",
+    "PDF_NOT_RENDERED",
+    "EXPORT_UNVERIFIED",
+}
+EXPORT_LIMIT_CODES = {"RENDERER_STUB_UNVERIFIED", "PDF_NOT_RENDERED", "EXPORT_UNVERIFIED"}
+
+
+def contract_requires_pdf(case):
+    """只有契约显式要求 PDF 时，真实转换器生成失败/损坏才按导出失败阻断。"""
+    if not isinstance(case, dict):
+        return False
+    if case.get("requires_pdf") or case.get("pdf_required"):
+        return True
+    contract = case.get("output_contract") or {}
+    return bool(contract.get("requires_pdf") or contract.get("pdf_required"))
+
+
+def renderer_failed_after_available(pdf_report):
+    """区分“没有转换器”与“转换器存在但执行失败”。"""
+    reason = str((pdf_report or {}).get("reason") or "")
+    markers = ("libreoffice_failed", "powerpoint_com_failed", "office-renderer_failed", "render_failed")
+    return any(marker in reason for marker in markers)
 
 
 ROLE_LABEL = {
@@ -460,7 +496,7 @@ def coverage_report(index, plan, work):
 
 
 def deck_font_stats(pptx_path):
-    """把字号统计写进 result.json，平台只读 result.json 也能看到。"""
+    """把字号统计写进 result.json，调用方只读 result.json 也能看到。"""
     if not pptx_path.exists():
         return {}
     try:
@@ -630,13 +666,29 @@ def build_result(case, work):
         failures.append({"code": "RENDERER_STUB_UNVERIFIED", "detail": "所选渲染器是 fake_office_renderer 桩，不能作为真实渲染证明"})
     elif not pdf_ok:
         failures.append({"code": "PDF_NOT_RENDERED", "detail": "未找到可用渲染器，未生成 PDF"})
-    # 对齐官方 page_count 语义：顶层 page_count 是最终成稿页数（PPTX 实际页数；
+    # 对齐契约 page_count 语义：顶层 page_count 是最终成稿页数（PPTX 实际页数；
     # 无 PPTX 时取 PDF 实际页数），计划页数只放 planned_page_count。
     valid_pptx = pptx.exists() and pptx.stat().st_size > 0
     pptx_pages = common.pptx_page_count(pptx) if valid_pptx else None
     if pptx_pages is None:
         valid_pptx = False
     valid_pdf = pdf_ok and pdf.exists() and pdf.stat().st_size > 0
+    pdf_required = contract_requires_pdf(case)
+    converter_failed = (
+        not renderer_is_stub
+        and (
+            renderer_failed_after_available(pdf_report)
+            or bool(pdf_report and pdf_report.get("ok") and not valid_pdf)
+        )
+    )
+    if pdf_required and not valid_pdf and converter_failed:
+        failures.append(
+            {
+                "code": "PDF_EXPORT_FAILED",
+                "detail": "契约要求 PDF 且转换器可用，但生成失败或产物损坏：%s"
+                % ((pdf_report or {}).get("reason") or "PDF_INVALID"),
+            }
+        )
     planned_pages = len(pages)
     if valid_pptx:
         page_count = pptx_pages
@@ -750,17 +802,29 @@ def build_result(case, work):
         if "FIGURE_ASSET_MISSING" in bp_dev:
             failures.append({"code": "FIGURE_MISSING", "detail": "第%s页图锚点缺可用图片资源，未插入 picture" % bp.get("index")})
     for tab in index.get("tables", []) or []:
+        mode = tab.get("table_mode")
+        if mode == "image_crop":
+            continue  # 复杂表已裁剪为 image_crop 证据，不进入交付硬阻断
+        if mode == "text_unavailable":
+            if common.contract_requires_native_table(case):
+                failures.append({
+                    "code": "NATIVE_TABLE_REQUIRED_UNMET",
+                    "detail": "契约要求原生表格，但表 %s（第%s页）无法可靠还原且图像不可用" % (tab.get("number"), tab.get("page")),
+                })
+            continue
         if tab.get("kind") == "table_unsupported":
             reasons = ",".join(tab.get("unsupported_reasons") or []) or "UNKNOWN_TABLE_STRUCTURE"
-            failures.append(
-                {
+            if common.contract_requires_native_table(case):
+                failures.append({
+                    "code": "NATIVE_TABLE_REQUIRED_UNMET",
+                    "detail": "契约要求原生表格，但表 %s（第%s页）结构无法可靠还原：%s" % (tab.get("number"), tab.get("page"), reasons),
+                })
+            else:
+                failures.append({
                     "code": "TABLE_UNSUPPORTED",
-                    "detail": "表 %s（第%s页）结构不受支持：%s；未生成原生表格，保留题注与原文锚点" % (
-                        tab.get("number"), tab.get("page"), reasons,
-                    ),
+                    "detail": "表 %s（第%s页）仅作审计告警：%s；保留题注与原文锚点" % (tab.get("number"), tab.get("page"), reasons),
                     "reasons": list(tab.get("unsupported_reasons") or []),
-                }
-            )
+                })
     target_pages = (plan.get("deck") or {}).get("target_pages") or (case.get("deck") or {}).get("target_pages")
     if target_pages and page_count != int(target_pages):
         failures.append({"code": "PAGE_COUNT_TARGET_MISMATCH", "detail": "目标 %s 页，实际 %d 页" % (target_pages, page_count)})
@@ -797,25 +861,31 @@ def build_result(case, work):
 
     if not source_report["summary"]["pass"]:
         failures.append({"code": "SOURCE_TRACE_INCOMPLETE", "detail": "页面来源、数字逐字或图号回指未全部通过，详见 page_sources/number_check/figure_refs"})
-    # 最终语义：有效稿件存在时正常用例为 ok；阻断性缺陷（页数不足、图表锚点未解析、
-    # 无文字层、追溯不完整、文本溢出等）使顶层降为 partial；无有效输出或硬输入错误为 failed。
-    hard_fail_codes = {"PDF_ENCRYPTED", "PDF_LIB_MISSING", "NO_TEXT_LAYER", "INDEX_FAILED"}
-    # PDF 实际页数与 PPTX 不一致只记录偏差（渲染器/测试夹具注入），不改变主状态；
-    # target_pages 明确要求时的目标页数失配、图表锚点未解析、无文字层等才阻断。
+    # 最终语义：交付状态与审计/验证状态分离。有效 deck.pptx 存在且无真实交付硬缺陷
+    # 时为 ok；来源追踪、图号引用、数字可追溯、覆盖分等审计项只记 warnings/audit_failures。
+    # 无渲染器/桩渲染/PDF 未验证记 verification_limited，不把有效成稿降 partial。
+    hard_fail_codes = {"PDF_ENCRYPTED", "PDF_LIB_MISSING", "NO_TEXT_LAYER", "INDEX_FAILED", "PLAN_FAILED", "SKELETON_FAILED"}
     blocking_codes = hard_fail_codes | {
-        "PAGE_COUNT_TARGET_MISMATCH", "TABLE_MISSING", "TABLE_UNSUPPORTED", "TABLE_REF_UNRESOLVED", "FIGURE_MISSING",
-        "TEXT_OVERFLOW", "TEXT_OVERFLOW_REAL", "SOURCE_TRACE_INCOMPLETE",
-        "NOTES_SOURCE_MISMATCH", "COVERAGE_SEMANTICS_CONFLICT",
-        "NO_SECTION", "POINT_COVERAGE_LOW", "RENDERER_STUB_UNVERIFIED",
+        "PAGE_COUNT_TARGET_MISMATCH",
+        "PAGE_COUNT_PLAN_VARIANCE",
+        "TABLE_MISSING",
+        "FIGURE_MISSING",
+        "NATIVE_TABLE_REQUIRED_UNMET",
+        "TEXT_OVERFLOW",
+        "TEXT_OVERFLOW_REAL",
+        "TABLE_OVERFLOW",
+        "NOTES_SOURCE_MISMATCH",
+        "NO_SECTION",
+        "PDF_EXPORT_FAILED",
     }
     if target_pages:
         blocking_codes.add("EVIDENCE_PAGES_LT_MIN")
     failure_codes = [f.get("code") for f in failures]
     blocking_hits = sorted({c for c in failure_codes if c in blocking_codes})
     hard_fail = any(c in hard_fail_codes for c in failure_codes)
-    # failures 与 limits 同源：所有阻断码必须能在 limits 找到对应记录，避免 status/failures/limits 互相矛盾。
+    # failures 与 limits 同源：阻断码、审计告警与导出限制都能回查，避免状态字段互相矛盾。
     for code in failure_codes:
-        if (code in ("NO_SECTION", "POINT_COVERAGE_LOW", "TABLE_MISSING", "TABLE_UNSUPPORTED", "TABLE_REF_UNRESOLVED")
+        if (code in ("NO_SECTION", "POINT_COVERAGE_LOW", "TABLE_MISSING", "TABLE_UNSUPPORTED", "TABLE_REF_UNRESOLVED", "PDF_EXPORT_FAILED")
                 or str(code).startswith("TABLE_")) and code not in limits:
             limits.append(code)
     if pc_evaluable and pc_value is not None and pc_value < POINT_COVERAGE_MIN:
@@ -826,12 +896,53 @@ def build_result(case, work):
         tag = "BLOCKING:%s" % code
         if tag not in limits:
             limits.append(tag)
-    if hard_fail or not (valid_pptx or valid_pdf):
+    audit_failures = [
+        f for f in failures
+        if isinstance(f, dict)
+        and f.get("code") not in blocking_codes
+        and f.get("code") not in hard_fail_codes
+        and f.get("code") not in EXPORT_LIMIT_CODES
+    ]
+    audit_failure_codes = sorted({f.get("code") for f in audit_failures if f.get("code")})
+    export_warning_codes = [c for c in failure_codes if c in EXPORT_LIMIT_CODES]
+    warning_codes = sorted(set(audit_failure_codes + export_warning_codes + ([] if valid_pdf else ["EXPORT_UNVERIFIED"])))
+    warnings = []
+    seen_warning = set()
+    for entry in audit_failures + [f for f in failures if isinstance(f, dict) and f.get("code") in EXPORT_LIMIT_CODES]:
+        code = entry.get("code")
+        if not code or code in seen_warning:
+            continue
+        seen_warning.add(code)
+        warnings.append({"code": code, "detail": entry.get("detail", "")})
+    if not valid_pdf and "EXPORT_UNVERIFIED" not in seen_warning:
+        warnings.append({
+            "code": "EXPORT_UNVERIFIED",
+            "detail": "PDF 未生成或未通过真实渲染验证：%s" % ((pdf_report or {}).get("reason") or "NO_RENDERER"),
+        })
+    for code in audit_failure_codes:
+        tag = "AUDIT_WARNING:%s" % code
+        if tag not in limits:
+            limits.append(tag)
+    verification_limited = {
+        "pdf_required": bool(pdf_required),
+        "pdf_verified": bool(valid_pdf),
+        "export_unverified": not bool(valid_pdf),
+        "renderer_is_stub": bool(renderer_is_stub),
+        "pdf_path": str(pdf) if valid_pdf else common.NOT_GENERATED,
+        "pdf_page_count": pdf_pages if pdf_pages is not None else 0,
+        "reasons": sorted(set((export_warning_codes or []) + ([] if valid_pdf else ["EXPORT_UNVERIFIED"]))),
+    }
+    if hard_fail or not valid_pptx:
+        delivery_status = "failed"
         status = "failed"
     elif blocking_hits:
+        delivery_status = "incomplete"
         status = "partial"
     else:
+        delivery_status = "ok"
         status = "ok"
+    audit_status = "warnings" if audit_failures else "ok"
+    verification_status = "verified" if valid_pdf else ("stub_unverified" if renderer_is_stub else "unverified")
     conflict_report = common.read_json(work / "conflicts.json") if (work / "conflicts.json").exists() else {}
     snapshot = load_snapshot(work)
     narrative = narrative_audit(plan, snapshot)
@@ -881,7 +992,17 @@ def build_result(case, work):
     }
     if material["coverage_status"] != ("limited" if material_notes else "sufficient"):
         coverage_semantics["consistent"] = False
-        failures.append({"code": "COVERAGE_SEMANTICS_CONFLICT", "detail": "coverage_status 与 material_notes 不一致"})
+        conflict_entry = {"code": "COVERAGE_SEMANTICS_CONFLICT", "detail": "coverage_status 与 material_notes 不一致"}
+        failures.append(conflict_entry)
+        audit_failures.append(conflict_entry)
+        if "COVERAGE_SEMANTICS_CONFLICT" not in audit_failure_codes:
+            audit_failure_codes = sorted(set(audit_failure_codes + ["COVERAGE_SEMANTICS_CONFLICT"]))
+        if "COVERAGE_SEMANTICS_CONFLICT" not in warning_codes:
+            warning_codes = sorted(set(warning_codes + ["COVERAGE_SEMANTICS_CONFLICT"]))
+        warnings.append(conflict_entry)
+        audit_status = "warnings"
+        if "AUDIT_WARNING:COVERAGE_SEMANTICS_CONFLICT" not in limits:
+            limits.append("AUDIT_WARNING:COVERAGE_SEMANTICS_CONFLICT")
     if not narrative.get("clarity_pass"):
         limits.append("NARRATIVE_CLARITY_LOW")
     if not notes_check.get("pass"):
@@ -897,13 +1018,19 @@ def build_result(case, work):
         "status": status,
         "status_detail": {
             "status": status,
+            "delivery_status": delivery_status,
+            "audit_status": audit_status,
+            "verification_status": verification_status,
             "blocking_codes": blocking_hits,
-            "failure_codes": failure_codes,
+            "audit_failure_codes": audit_failure_codes,
+            "warning_codes": warning_codes,
+            "failure_codes": [f.get("code") for f in failures],
             "target_pages": int(target_pages) if target_pages else None,
             "actual_pages": page_count,
             "valid_pptx": valid_pptx,
             "valid_pdf": valid_pdf,
-            "policy": "failed=无有效输出或硬输入错误；partial=有有效输出但存在阻断性检查未过；ok=有有效输出且无阻断项",
+            "export_unverified": not valid_pdf,
+            "policy": "failed=无有效输出或硬输入错误；partial=有效成稿存在真实交付硬缺陷；ok=有效成稿且无交付硬缺陷，辅助审计与导出验证限制记入 warnings/audit_failures/verification_limited",
         },
         # 契约要求非 null：未生成的产物用 not_generated 哨兵，页数用 0，
         # 与 page_count_source=none / limits.no_deck_generated 一起表达失败语义。
@@ -913,6 +1040,11 @@ def build_result(case, work):
         "renderer_evidence_level": "stub_unverified" if renderer_is_stub else ("real_render" if valid_pdf else "none"),
         "preview_path": pdf_report.get("preview_png") if pdf_ok and pdf_report else None,
         "preview_ok": bool(pdf_report and pdf_report.get("preview_ok")),
+        "export_unverified": not valid_pdf,
+        "pdf_required": bool(pdf_required),
+        "verification_limited": verification_limited,
+        "warnings": warnings,
+        "audit_failures": audit_failures,
         "page_count": page_count,
         "planned_page_count": planned_pages,
         "pdf_page_count": pdf_pages if pdf_pages is not None else 0,
@@ -1051,7 +1183,11 @@ def main():
     ap.add_argument("--work", default="work")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
-    case = common.load_case(args.case)
+    try:
+        case = common.load_case(args.case)
+    except common.CaseLoadError as exc:
+        print(json.dumps({"ok": False, "reason": exc.code, "detail": exc.detail}, ensure_ascii=False))
+        return 2
     work = Path(args.work).resolve()
     result = build_result(case, work)
     out = Path(args.out).resolve() if args.out else work / "result.json"

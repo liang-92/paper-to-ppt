@@ -566,7 +566,7 @@ def page_count_checks(fixtures, out):
     vres["planned_page_count"] = 8
     vres["pptx_path"] = str(variance_dir / "deck.pptx")
     # 失败出口契约：未生成 PDF 时 pdf_path 用 not_generated 哨兵、pdf_page_count=0，
-    # 不允许 null（平台按缺失处理）。
+    # 不允许 null（契约按缺失处理）。
     vres["pdf_path"] = common.NOT_GENERATED
     vres["pdf_page_count"] = 0
     if "NO_RENDERER" not in (vres.get("limits") or []):
@@ -733,7 +733,7 @@ def import_typography_check(fixtures, out):
 
 
 def insufficient_case_check(fixtures, out):
-    """独立 3 页短材料夹具：对齐官方 short_3p 行为，生成 2 页稿与 2 页 PDF，status=ok。"""
+    """独立 3 页短材料夹具：对齐 short_3p 行为，生成 2 页稿与 2 页 PDF，status=ok。"""
     import pymupdf
 
     base = out / "insufficient"
@@ -878,6 +878,172 @@ def insufficient_case_check(fixtures, out):
             and p2_result.get("pdf_page_count", 0) > 0,
         }
     )
+
+    # 交付状态与审计/验证状态拆分回归（复用现有自测条目，不增加包内文件）。
+    status_root = base / "status_policy"
+    if status_root.exists():
+        shutil.rmtree(status_root)
+    status_root.mkdir(parents=True, exist_ok=True)
+    status_src = out / "case_exp_12p" / "run1"
+    status_case = fixtures / "cases" / "case_exp_12p.json"
+    if not (status_src / "result.json").exists():
+        status_src = p2_work
+        status_case = p2_case
+
+    def _rerun_result(case_path, work_dir):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "make_result.py"),
+                "--case",
+                str(case_path),
+                "--work",
+                str(work_dir),
+                "--out",
+                str(work_dir / "result.json"),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        guard = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "contract_guard.py"),
+                "--case",
+                str(case_path),
+                "--result",
+                str(work_dir / "result.json"),
+                "--index",
+                str(work_dir / "paper_index.json"),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        res = common.read_json(work_dir / "result.json") if (work_dir / "result.json").exists() else {}
+        return proc.returncode, res, guard.returncode
+
+    aux_dir = status_root / "aux_warning"
+    shutil.copytree(status_src, aux_dir)
+    aux_plan = common.read_json(aux_dir / "page_plan.json")
+    for pg in aux_plan.get("pages", []):
+        if pg.get("role") != "cover":
+            pg.setdefault("bullets", []).append("额外审计数字 99991")
+            break
+    write_json(aux_dir / "page_plan.json", aux_plan)
+    aux_rc, aux_res, aux_guard = _rerun_result(status_case, aux_dir)
+    aux_codes = {f.get("code") for f in (aux_res.get("failures") or []) if isinstance(f, dict)}
+    aux_audit = {f.get("code") for f in (aux_res.get("audit_failures") or []) if isinstance(f, dict)}
+    checks["status_aux_audit_warning_ok"] = (
+        aux_rc == 0
+        and aux_guard == 0
+        and aux_res.get("status") == "ok"
+        and (aux_res.get("status_detail") or {}).get("delivery_status") == "ok"
+        and (aux_res.get("status_detail") or {}).get("audit_status") == "warnings"
+        and not (aux_res.get("status_detail") or {}).get("blocking_codes")
+        and "SOURCE_TRACE_INCOMPLETE" in aux_codes
+        and "SOURCE_TRACE_INCOMPLETE" in aux_audit
+        and any(w.get("code") == "SOURCE_TRACE_INCOMPLETE" for w in (aux_res.get("warnings") or []))
+    )
+
+    nr_dir = status_root / "no_renderer"
+    shutil.copytree(status_src, nr_dir)
+    if (nr_dir / "deck.pdf").exists():
+        (nr_dir / "deck.pdf").unlink()
+    write_json(nr_dir / "pdf_report.json", {"ok": False, "reason": "NO_RENDERER:selftest", "method": "none"})
+    nr_rc, nr_res, nr_guard = _rerun_result(status_case, nr_dir)
+    nr_warning_codes = {w.get("code") for w in (nr_res.get("warnings") or [])}
+    nr_limited = nr_res.get("verification_limited") or {}
+    checks["status_no_renderer_ok_export_honest"] = (
+        nr_rc == 0
+        and nr_guard == 0
+        and nr_res.get("status") == "ok"
+        and (nr_res.get("status_detail") or {}).get("valid_pptx") is True
+        and (nr_res.get("status_detail") or {}).get("valid_pdf") is False
+        and (nr_res.get("status_detail") or {}).get("verification_status") == "unverified"
+        and nr_res.get("pdf_path") == common.NOT_GENERATED
+        and nr_res.get("pdf_page_count") == 0
+        and nr_res.get("export_unverified") is True
+        and nr_limited.get("export_unverified") is True
+        and nr_limited.get("pdf_verified") is False
+        and "NO_RENDERER" in (nr_res.get("limits") or [])
+        and "PDF_NOT_RENDERED" in nr_warning_codes
+    )
+
+    table_dir = status_root / "missing_table"
+    shutil.copytree(status_src, table_dir)
+    from pptx import Presentation
+
+    tprs = Presentation(str(table_dir / "deck.pptx"))
+    removed_tables = 0
+    for slide in tprs.slides:
+        for shp in list(slide.shapes):
+            if getattr(shp, "has_table", False) and shp.has_table:
+                shp._element.getparent().remove(shp._element)
+                removed_tables += 1
+    tprs.save(str(table_dir / "deck.pptx"))
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "table_check.py"),
+            "--work",
+            str(table_dir),
+            "--pptx",
+            str(table_dir / "deck.pptx"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    tm_rc, tm_res, tm_guard = _rerun_result(status_case, table_dir)
+    checks["status_required_table_missing_partial"] = (
+        removed_tables >= 1
+        and tm_rc == 0
+        and tm_guard == 0
+        and tm_res.get("status") == "partial"
+        and (tm_res.get("status_detail") or {}).get("delivery_status") == "incomplete"
+        and "TABLE_MISSING" in (tm_res.get("status_detail") or {}).get("blocking_codes", [])
+        and "TABLE_MISSING" in {f.get("code") for f in (tm_res.get("failures") or [])}
+    )
+
+    ov_dir = status_root / "true_overflow"
+    shutil.copytree(status_src, ov_dir)
+    ov_fit = common.read_json(ov_dir / "fit_report.json")
+    ov_fit.setdefault("summary", {})["overflow_pages"] = [2]
+    write_json(ov_dir / "fit_report.json", ov_fit)
+    ov_rc, ov_res, ov_guard = _rerun_result(status_case, ov_dir)
+    checks["status_true_overflow_partial"] = (
+        ov_rc == 0
+        and ov_guard == 0
+        and ov_res.get("status") == "partial"
+        and "TEXT_OVERFLOW" in (ov_res.get("status_detail") or {}).get("blocking_codes", [])
+        and "BLOCKING:TEXT_OVERFLOW" in (ov_res.get("limits") or [])
+    )
+
+    target_dir = status_root / "target_mismatch"
+    shutil.copytree(status_src, target_dir)
+    target_plan = common.read_json(target_dir / "page_plan.json")
+    target_plan.setdefault("deck", {})["target_pages"] = 99
+    write_json(target_dir / "page_plan.json", target_plan)
+    tg_rc, tg_res, tg_guard = _rerun_result(status_case, target_dir)
+    checks["status_target_page_mismatch_partial"] = (
+        tg_rc == 0
+        and tg_guard == 0
+        and tg_res.get("status") == "partial"
+        and "PAGE_COUNT_TARGET_MISMATCH" in (tg_res.get("status_detail") or {}).get("blocking_codes", [])
+    )
+
+    bad_dir = status_root / "corrupt_deck"
+    shutil.copytree(status_src, bad_dir)
+    (bad_dir / "deck.pptx").write_bytes(b"not-a-valid-pptx")
+    bad_rc, bad_res, _bad_guard = _rerun_result(status_case, bad_dir)
+    checks["status_corrupt_deck_failed"] = (
+        bad_rc == 0
+        and bad_res.get("status") == "failed"
+        and (bad_res.get("status_detail") or {}).get("valid_pptx") is False
+        and (bad_res.get("status_detail") or {}).get("delivery_status") == "failed"
+    )
     return {
         "case": "short_3p_material_limited",
         "checks": checks,
@@ -891,6 +1057,14 @@ def insufficient_case_check(fixtures, out):
             "duplicate_pages": p2_dup_pages,
             "target_sentence_hits": p2_target_hits,
             "pdf_pages": p2_result.get("pdf_page_count"),
+        },
+        "status_policy_regression": {
+            "aux_warning": {"status": aux_res.get("status"), "failures": sorted(aux_codes), "audit_failures": sorted(aux_audit), "guard_rc": aux_guard},
+            "no_renderer": {"status": nr_res.get("status"), "pdf_path": nr_res.get("pdf_path"), "pdf_page_count": nr_res.get("pdf_page_count"), "verification_limited": nr_limited, "guard_rc": nr_guard},
+            "missing_table": {"status": tm_res.get("status"), "blocking_codes": (tm_res.get("status_detail") or {}).get("blocking_codes"), "removed_tables": removed_tables, "guard_rc": tm_guard},
+            "true_overflow": {"status": ov_res.get("status"), "blocking_codes": (ov_res.get("status_detail") or {}).get("blocking_codes"), "guard_rc": ov_guard},
+            "target_mismatch": {"status": tg_res.get("status"), "blocking_codes": (tg_res.get("status_detail") or {}).get("blocking_codes"), "guard_rc": tg_guard},
+            "corrupt_deck": {"status": bad_res.get("status"), "valid_pptx": (bad_res.get("status_detail") or {}).get("valid_pptx")},
         },
     }
 
@@ -1090,10 +1264,36 @@ def boundary_checks(fixtures, out, repeat=3, workers=3, skip_pdf=False):
                 reasons.update(rs)
             reasons_text = "|".join(sorted(reasons))
             native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
-            extra = {"table_reasons": r0["table_reasons"], "reasons_text": reasons_text, "native_tables": native_tables, "failures": r0["failures"]}
+            tables = r0["index"].get("tables", [])
+            snapshot_hashes = {}
+            for pg in r0["snapshot_pages"]:
+                hs = set()
+                for sh in pg.get("shapes", []):
+                    if sh.get("image_sha256"):
+                        hs.add(sh["image_sha256"])
+                snapshot_hashes[pg.get("index")] = hs
+            crops = [t for t in tables if t.get("table_mode") == "image_crop"]
+            crop_pages_ok = []
+            for t in crops:
+                asset_path = r0["work"] + "/" + str(t.get("asset") or "")
+                page_has = False
+                for pg in r0["snapshot_pages"]:
+                    if t.get("asset_sha256") in snapshot_hashes.get(pg.get("index"), set()):
+                        page_has = True
+                        break
+                crop_pages_ok.append(bool(
+                    t.get("asset") and (Path(asset_path)).exists() and (Path(asset_path)).stat().st_size > 0
+                    and t.get("asset_sha256") and page_has and t.get("source_page") in (1, 2)
+                    and t.get("crop_scope") and t.get("caption")
+                ))
+            extra = {"table_reasons": r0["table_reasons"], "reasons_text": reasons_text, "native_tables": native_tables,
+                     "failures": r0["failures"], "table_modes": [t.get("table_mode") for t in tables],
+                     "crop_pages_ok": crop_pages_ok, "limits": r0["limits"]}
             case_ok = (
-                r0["status"] == "partial"
-                and r0["failures"].count("TABLE_UNSUPPORTED") == 3
+                r0["status"] == "ok"
+                and "TABLE_UNSUPPORTED" not in r0["failures"]
+                and "TABLE_CROP_AS_IMAGE" in r0["limits"]
+                and len(crops) == 3 and len(tables) == 3 and all(crop_pages_ok)
                 and "MULTI_LEVEL_HEADER" in reasons_text
                 and ("ROW_CELL_COUNT_MISMATCH_OR_MERGED_CELL" in reasons_text or "EMPTY_CELL_OR_MERGED_SPAN" in reasons_text)
                 and "CROSS_PAGE_TABLE" in reasons_text
@@ -1124,24 +1324,58 @@ def boundary_checks(fixtures, out, repeat=3, workers=3, skip_pdf=False):
                 and not bad_dev
                 and all(t in r0["section_text"] for t in tokens)
             )
-        elif cid == "neg_table_caption_cross_page":
-            reasons = r0["table_reasons"].get("1", [])
+        elif cid in ("neg_table_caption_cross_page", "neg_table_image_only"):
+            reasons = sorted({r for rs in r0["table_reasons"].values() for r in rs})
             native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
-            extra = {"failures": r0["failures"], "reasons": reasons, "native_tables": native_tables}
-            case_ok = r0["status"] == "partial" and r0["failures"] == ["TABLE_UNSUPPORTED"] and "CROSS_PAGE_TABLE_CAPTION" in reasons and native_tables == 0
-        elif cid == "neg_table_image_only":
-            reasons = r0["table_reasons"].get("1", [])
-            native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
-            extra = {"failures": r0["failures"], "reasons": reasons, "native_tables": native_tables}
-            case_ok = r0["status"] == "partial" and r0["failures"] == ["TABLE_UNSUPPORTED"] and "IMAGE_ONLY_TABLE" in reasons and native_tables == 0
+            tables = r0["index"].get("tables", [])
+            snapshot_hashes = {}
+            for pg in r0["snapshot_pages"]:
+                hs = set()
+                for sh in pg.get("shapes", []):
+                    if sh.get("image_sha256"):
+                        hs.add(sh["image_sha256"])
+                snapshot_hashes[pg.get("index")] = hs
+            crops = [t for t in tables if t.get("table_mode") == "image_crop"]
+            crop_ok = False
+            for t in crops:
+                asset_path = r0["work"] + "/" + str(t.get("asset") or "")
+                page_has = any(t.get("asset_sha256") in hs for hs in snapshot_hashes.values())
+                crop_ok = bool(
+                    t.get("asset") and Path(asset_path).exists() and Path(asset_path).stat().st_size > 0
+                    and t.get("asset_sha256") and page_has and t.get("source_page")
+                    and t.get("crop_scope") and t.get("caption")
+                )
+                if crop_ok:
+                    break
+            need = "CROSS_PAGE_TABLE_CAPTION" if cid == "neg_table_caption_cross_page" else "IMAGE_ONLY_TABLE"
+            extra = {"failures": r0["failures"], "reasons": reasons, "native_tables": native_tables,
+                     "table_modes": [t.get("table_mode") for t in tables], "crop_ok": crop_ok,
+                     "limits": r0["limits"]}
+            case_ok = (
+                r0["status"] == "ok" and r0["failures"] == []
+                and "TABLE_CROP_AS_IMAGE" in r0["limits"] and crop_ok
+                and need in reasons and native_tables == 0
+            )
         elif cid == "neg_table_ref_missing":
             native_tables = sum(1 for pg in r0["snapshot_pages"] for sh in pg.get("shapes", []) if sh.get("table"))
-            extra = {"failures": r0["failures"], "limits": r0["limits"], "native_tables": native_tables}
+            status_detail = r0["result"].get("status_detail") or {}
+            audit_codes = sorted({f.get("code") for f in (r0["result"].get("audit_failures") or []) if f.get("code")})
+            warning_codes = sorted({f.get("code") for f in (r0["result"].get("warnings") or []) if f.get("code")})
+            extra = {
+                "failures": r0["failures"],
+                "limits": r0["limits"],
+                "native_tables": native_tables,
+                "status_detail": status_detail,
+                "audit_failure_codes": audit_codes,
+                "warning_codes": warning_codes,
+            }
             case_ok = (
-                r0["status"] == "partial"
+                r0["status"] == "ok"
                 and "TABLE_REF_UNRESOLVED" in r0["failures"]
                 and "TABLE_REF_UNRESOLVED:9" in r0["limits"]
-                and r0["status"] != "ok"
+                and "TABLE_REF_UNRESOLVED" in audit_codes
+                and "TABLE_REF_UNRESOLVED" in warning_codes
+                and not status_detail.get("blocking_codes")
             )
         ok = bool(deterministic and per_run_ok and case_ok)
         checks.append({"check": "boundary:%s" % cid, "ok": ok})
@@ -1177,6 +1411,840 @@ def boundary_checks(fixtures, out, repeat=3, workers=3, skip_pdf=False):
         )
     write_json(out / "boundary_report.json", {"cases": entries, "checks": checks})
     return checks, entries
+
+
+def v0713_regressions_check(fixtures, out):
+    """v0.7.13 回归：路径别名/默认入口、CLI PDF 后端链、无渲染器诚实字段、复杂表 image_crop。"""
+    import hashlib
+    import os
+    import shutil
+    base = out / "v0713_regressions"
+    if base.exists():
+        shutil.rmtree(base)
+    base.mkdir(parents=True, exist_ok=True)
+    src_case_path = fixtures / "cases" / "case_exp_12p.json"
+    src_case = common.read_json(src_case_path)
+    checks = []
+
+    # 1) paper_path/template_path 别名 + 相对嵌套 input 路径
+    case_dir = base / "alias_case"
+    nested = case_dir / "input" / "nested"
+    nested.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(fixtures / "papers" / "experimental.pdf", nested / "paper.pdf")
+    shutil.copy2(fixtures / "template.pptx", case_dir / "tpl.pptx")
+    alias_case = dict(src_case)
+    alias_case.pop("paper", None)
+    alias_case.pop("template", None)
+    alias_case["case_id"] = "v0713_alias"
+    alias_case["paper_path"] = "input/nested/paper.pdf"
+    alias_case["template_path"] = "tpl.pptx"
+    alias_case_path = case_dir / "case.json"
+    alias_case_path.write_text(json.dumps(alias_case, ensure_ascii=False, indent=2), encoding="utf-8")
+    alias_work = base / "alias_work"
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    proc_alias = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(alias_case_path),
+         "--work", str(alias_work), "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env)
+    alias_res = common.read_json(alias_work / "result.json") if (alias_work / "result.json").exists() else {}
+    alias_index = common.read_json(alias_work / "paper_index.json") if (alias_work / "paper_index.json").exists() else {}
+    checks.append({
+        "check": "v0713:input_alias_relative_paths",
+        "ok": bool(
+            proc_alias.returncode == 0
+            and alias_res.get("status") == "ok"
+            and alias_res.get("page_count") == alias_res.get("planned_page_count")
+            and alias_res.get("page_count", 0) >= 8
+            and str(alias_index.get("paper", {}).get("path", "")).endswith("input/nested/paper.pdf")
+            and (alias_work / "deck.pptx").exists()
+        ),
+    })
+
+    # 2) 无 --case 的默认入口探测（用环境变量指定临时 input 目录，等价 /input/case.json 入口）
+    default_out = base / "default_out"
+    default_work = base / "default_work"
+    env_default = dict(env)
+    env_default["PAPER_TO_PPT_INPUT_DIR"] = str(case_dir)
+    proc_default = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--work", str(default_work),
+         "--output", str(default_out), "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env_default)
+    default_res = common.read_json(default_out / "result.json") if (default_out / "result.json").exists() else {}
+    checks.append({
+        "check": "v0713:default_input_discovery",
+        "ok": bool(
+            proc_default.returncode == 0
+            and default_res.get("status") == "ok"
+            and (default_out / "deck.pptx").exists()
+            and (default_out / "result.json").exists()
+            and (default_out / "paper_index.json").exists()
+        ),
+    })
+
+    # 2b) 无 --case 且找不到 case.json：结构化失败、不裸 traceback
+    empty_input = base / "empty_input"
+    empty_input.mkdir(parents=True, exist_ok=True)
+    env_empty = dict(env)
+    env_empty["PAPER_TO_PPT_INPUT_DIR"] = str(empty_input)
+    proc_empty = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--work", str(base / "empty_work"),
+         "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env_empty)
+    empty_text = (proc_empty.stdout or "") + "\n" + (proc_empty.stderr or "")
+    checks.append({
+        "check": "v0713:missing_case_structured_failure",
+        "ok": bool(
+            proc_empty.returncode != 0
+            and "Traceback" not in empty_text
+            and "CASE_NOT_FOUND" in empty_text
+            and (base / "empty_work" / "result.json").exists()
+        ),
+    })
+
+    # 3) 模拟禁用 pymupdf：pdftotext/pdfinfo/pdftoppm/pdfimages 工具链产出索引与有效 deck
+    cli_work = base / "cli_work"
+    env_cli = dict(env)
+    env_cli["PAPER_TO_PPT_DISABLE_PYMUPDF"] = "1"
+    proc_cli = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(src_case_path),
+         "--work", str(cli_work), "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env_cli)
+    cli_res = common.read_json(cli_work / "result.json") if (cli_work / "result.json").exists() else {}
+    cli_index = common.read_json(cli_work / "paper_index.json") if (cli_work / "paper_index.json").exists() else {}
+    cli_figs = cli_index.get("figures") or []
+    cli_tabs = cli_index.get("tables") or []
+    cli_paper = cli_index.get("paper") or {}
+    cli_bd = cli_paper.get("backend") if isinstance(cli_paper.get("backend"), dict) else (cli_paper.get("backend_detail") or cli_paper)
+    cli_assets_ok = bool(cli_figs) and all(
+        f.get("asset") and (cli_work / str(f.get("asset"))).exists()
+        and (cli_work / str(f.get("asset"))).stat().st_size > 0 for f in cli_figs
+    ) and bool(cli_tabs) and all(
+        (t.get("table_mode") == "native_text" and t.get("rows"))
+        or (t.get("asset") and (cli_work / str(t.get("asset"))).exists()) for t in cli_tabs
+    )
+    checks.append({
+        "check": "v0713:pymupdf_disabled_cli_chain",
+        "ok": bool(
+            proc_cli.returncode == 0
+            and cli_bd.get("backend") == "cli"
+            and cli_bd.get("text_tool") == "pdftotext"
+            and cli_bd.get("render_tool") == "pdftoppm"
+            and cli_assets_ok
+            and cli_res.get("status") == "ok"
+            and cli_res.get("page_count") == cli_res.get("planned_page_count")
+            and cli_res.get("pdf_path") == "not_generated"
+            and cli_res.get("pdf_page_count") == 0
+            and cli_res.get("export_unverified") is True
+            and (cli_work / "deck.pptx").exists()
+        ),
+    })
+
+    # 4) 仅文本工具可用（无 pdftoppm/pdfimages）：索引保留题注/来源页，图写 unavailable_no_renderer，不生成假图
+    shim = base / "text_only_bin"
+    shim.mkdir(parents=True, exist_ok=True)
+    for tool in ("pdftotext", "pdfinfo"):
+        found = shutil.which(tool)
+        if found:
+            target = shim / tool
+            try:
+                target.symlink_to(found)
+            except OSError:
+                shutil.copy2(found, target)
+    nr_work = base / "no_renderer_work"
+    env_nr = dict(env)
+    env_nr["PAPER_TO_PPT_DISABLE_PYMUPDF"] = "1"
+    env_nr["PATH"] = str(shim)
+    proc_nr = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(src_case_path),
+         "--work", str(nr_work), "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env_nr)
+    nr_res = common.read_json(nr_work / "result.json") if (nr_work / "result.json").exists() else {}
+    nr_index = common.read_json(nr_work / "paper_index.json") if (nr_work / "paper_index.json").exists() else {}
+    nr_figs = nr_index.get("figures") or []
+    nr_paper = nr_index.get("paper") or {}
+    nr_bd = nr_paper.get("backend") if isinstance(nr_paper.get("backend"), dict) else (nr_paper.get("backend_detail") or nr_paper)
+    checks.append({
+        "check": "v0713:text_only_no_renderer_ok_honest",
+        "ok": bool(
+            proc_nr.returncode == 0
+            and nr_bd.get("backend") == "cli"
+            and bool(nr_figs)
+            and all(f.get("kind") == "unavailable" and f.get("asset_status") == "unavailable_no_renderer"
+                    and not f.get("asset") and f.get("page") and f.get("caption") for f in nr_figs)
+            and any("FIGURES_UNAVAILABLE_NO_RENDERER" in (nr_index.get("limits") or []) for _ in [0])
+            and nr_index.get("sections")
+            and nr_res.get("status") == "ok"
+            and nr_res.get("page_count") == nr_res.get("planned_page_count")
+            and nr_res.get("pdf_path") == "not_generated"
+            and nr_res.get("pdf_page_count") == 0
+            and nr_res.get("export_unverified") is True
+            and (nr_work / "deck.pptx").exists()
+            and not any(f.get("asset") for f in nr_figs)
+        ),
+    })
+
+    # 5) 合并单元格/多层表头/跨页表：image_crop 证据 + status=ok（有效 deck、无其他硬缺陷）
+    complex_work = base / "complex_table_work"
+    proc_complex = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case",
+         str(fixtures / "cases" / "boundary_tables_unsupported.json"), "--work", str(complex_work),
+         "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env)
+    cx_res = common.read_json(complex_work / "result.json") if (complex_work / "result.json").exists() else {}
+    cx_index = common.read_json(complex_work / "paper_index.json") if (complex_work / "paper_index.json").exists() else {}
+    cx_plan = common.read_json(complex_work / "page_plan.json") if (complex_work / "page_plan.json").exists() else {}
+    cx_tables = cx_index.get("tables") or []
+    cx_crops = [t for t in cx_tables if t.get("table_mode") == "image_crop"]
+    pic_hashes = {}
+    try:
+        from pptx import Presentation
+        cprs = Presentation(str(complex_work / "deck.pptx"))
+        for pidx, slide in enumerate(cprs.slides, start=1):
+            hs = set()
+            for shape in slide.shapes:
+                try:
+                    hs.add(hashlib.sha256(shape.image.blob).hexdigest())
+                except Exception:
+                    pass
+            pic_hashes[pidx] = hs
+    except Exception:
+        pic_hashes = {}
+    visual_ok = bool(cx_plan.get("pages")) and all(
+        any(v.get("table_mode") == "image_crop" and v.get("asset") for v in (pg.get("visuals") or []))
+        for pg in cx_plan.get("pages", [])
+        if any(str(v.get("kind")) == "tab" for v in (pg.get("visuals") or []))
+    )
+    checks.append({
+        "check": "v0713:complex_table_image_crop_and_ok",
+        "ok": bool(
+            proc_complex.returncode == 0
+            and len(cx_crops) == 3 and len(cx_tables) == 3
+            and all(
+                t.get("asset") and (complex_work / str(t.get("asset"))).exists()
+                and t.get("asset_sha256") and t.get("bbox") and t.get("source_page")
+                and t.get("caption") and t.get("crop_scope")
+                and any(t.get("asset_sha256") in pic_hashes.get(pidx, set()) for pidx in pic_hashes)
+                for t in cx_crops
+            )
+            and "TABLE_CROP_AS_IMAGE" in (cx_index.get("limits") or [])
+            and visual_ok
+            and cx_res.get("status") == "ok"
+            and cx_res.get("status_detail", {}).get("delivery_status") == "ok"
+            and not cx_res.get("status_detail", {}).get("blocking_codes")
+        ),
+    })
+    return checks
+
+
+def v0714_regressions_check(fixtures, out):
+    """v0.7.14 回归：致命解析失败退出码 rc=2 与后端全缺失分类 PDF_LIB_MISSING。"""
+    import shutil as _shutil
+    import pymupdf
+    base = out / "v0714_regressions"
+    if base.exists():
+        _shutil.rmtree(base)
+    base.mkdir(parents=True, exist_ok=True)
+    src_case_path = fixtures / "cases" / "case_exp_12p.json"
+    src_case = common.read_json(src_case_path)
+    template = fixtures / "template.pptx"
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    checks = []
+
+    def make_case(name, pdf_path, password=None):
+        cdir = base / name
+        cdir.mkdir(parents=True, exist_ok=True)
+        _shutil.copy2(template, cdir / "tpl.pptx")
+        c = dict(src_case)
+        c.pop("template", None)
+        c.pop("template_path", None)
+        c["case_id"] = "v0714_" + name
+        c["paper"] = pdf_path.name if Path(pdf_path).parent == cdir else str(pdf_path)
+        c["template"] = "tpl.pptx"
+        if password:
+            c["paper_password"] = password
+        cpath = cdir / "case.json"
+        cpath.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
+        return cdir, cpath
+
+    # 1) 无文本层 PDF：致命失败必须 rc=2 且 failure_code=NO_TEXT_LAYER
+    blank_pdf = base / "blank.pdf"
+    bdoc = pymupdf.open()
+    bpage = bdoc.new_page(width=595, height=842)
+    bpage.draw_rect(pymupdf.Rect(80, 120, 420, 360), color=(0.3, 0.3, 0.3), fill=(0.85, 0.85, 0.85))
+    bdoc.save(str(blank_pdf))
+    bdoc.close()
+    bdir, bcase = make_case("no_text_layer", blank_pdf)
+    bwork = base / "no_text_work"
+    proc_b = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(bcase),
+         "--work", str(bwork), "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env)
+    bres = common.read_json(bwork / "result.json") if (bwork / "result.json").exists() else {}
+    checks.append({
+        "check": "v0714:no_text_layer_rc2_failed",
+        "ok": bool(
+            proc_b.returncode == 2
+            and bres.get("status") == "failed"
+            and bres.get("failure_code") == "NO_TEXT_LAYER"
+            and bres.get("pptx_path") == common.NOT_GENERATED
+            and not (bwork / "deck.pptx").exists()
+            and "Traceback" not in ((proc_b.stdout or "") + (proc_b.stderr or ""))
+        ),
+    })
+
+    # 2) 加密 PDF 无密码：致命失败必须 rc=2 且 failure_code=PDF_ENCRYPTED
+    enc_pdf = base / "encrypted.pdf"
+    edoc = pymupdf.open()
+    epage = edoc.new_page(width=595, height=842)
+    epage.insert_text((72, 100), "Encrypted fixture with text layer for v0.7.14 exit code regression.", fontsize=12)
+    edoc.save(str(enc_pdf), encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="owner-r9", user_pw="user-r9")
+    edoc.close()
+    edir, ecase = make_case("encrypted_pdf", enc_pdf)
+    ework = base / "encrypted_work"
+    proc_e = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(ecase),
+         "--work", str(ework), "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env)
+    eres = common.read_json(ework / "result.json") if (ework / "result.json").exists() else {}
+    checks.append({
+        "check": "v0714:encrypted_pdf_rc2_failed",
+        "ok": bool(
+            proc_e.returncode == 2
+            and eres.get("status") == "failed"
+            and eres.get("failure_code") == "PDF_ENCRYPTED"
+            and eres.get("pptx_path") == common.NOT_GENERATED
+            and not (ework / "deck.pptx").exists()
+            and "Traceback" not in ((proc_e.stdout or "") + (proc_e.stderr or ""))
+        ),
+    })
+
+    # 3) 所有文本后端不可用：先探测工具，rc=2 且 PDF_LIB_MISSING，不裸 traceback
+    _shutil.copy2(fixtures / "papers" / "experimental.pdf", base / "study.pdf")
+    ddir, dcase = make_case("all_backends_disabled", base / "study.pdf")
+    empty_bin = base / "empty_bin"
+    empty_bin.mkdir(parents=True, exist_ok=True)
+    fake_py = base / "fake_py"
+    fake_py.mkdir(parents=True, exist_ok=True)
+    (fake_py / "pypdf.py").write_text('raise ImportError("pypdf blocked in selftest")\n', encoding="utf-8")
+    dwork = base / "all_backends_work"
+    env_d = dict(env)
+    env_d["PAPER_TO_PPT_DISABLE_PYMUPDF"] = "1"
+    env_d["PATH"] = str(empty_bin)
+    old_pp = env_d.get("PYTHONPATH")
+    env_d["PYTHONPATH"] = str(fake_py) + ((os.pathsep + old_pp) if old_pp else "")
+    proc_d = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(dcase),
+         "--work", str(dwork), "--skip-pdf"], capture_output=True, text=True, encoding="utf-8", env=env_d)
+    dres = common.read_json(dwork / "result.json") if (dwork / "result.json").exists() else {}
+    didx = common.read_json(dwork / "paper_index.json") if (dwork / "paper_index.json").exists() else {}
+    dtext = (proc_d.stdout or "") + "\n" + (proc_d.stderr or "")
+    dfail = (dres.get("failures") or [{}])[0]
+    checks.append({
+        "check": "v0714:all_backends_disabled_pdf_lib_missing",
+        "ok": bool(
+            proc_d.returncode == 2
+            and dres.get("status") == "failed"
+            and dres.get("failure_code") == "PDF_LIB_MISSING"
+            and dres.get("pptx_path") == common.NOT_GENERATED
+            and not (dwork / "deck.pptx").exists()
+            and "Traceback" not in dtext
+            and "pdfinfo" in (dfail.get("detail") or "")
+            and "pdftotext" in (dfail.get("detail") or "")
+            and "pypdf" in (dfail.get("detail") or "")
+            and any(f.get("code") == "PDF_LIB_MISSING" for f in (didx.get("failures") or []))
+            and "not_in_PATH" in json.dumps(didx.get("failures") or [], ensure_ascii=False)
+        ),
+    })
+
+    # 4) 默认入口缺失 case：继续 rc=2 / CASE_NOT_FOUND
+    empty_input = base / "empty_input"
+    empty_input.mkdir(parents=True, exist_ok=True)
+    env_m = dict(env)
+    env_m["PAPER_TO_PPT_INPUT_DIR"] = str(empty_input)
+    mwork = base / "missing_case_work"
+    proc_m = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--work", str(mwork), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env_m)
+    mres = common.read_json(mwork / "result.json") if (mwork / "result.json").exists() else {}
+    checks.append({
+        "check": "v0714:missing_case_rc2_case_not_found",
+        "ok": bool(
+            proc_m.returncode == 2
+            and mres.get("status") == "failed"
+            and mres.get("failure_code") == "CASE_NOT_FOUND"
+            and "Traceback" not in ((proc_m.stdout or "") + (proc_m.stderr or ""))
+        ),
+    })
+    return checks
+
+
+
+def v0715_regressions_check(fixtures, out):
+    """v0.7.15 回归：显式坏 case 结构化失败 + 无渲染器复合表 text_unavailable 降级与 image_crop 不回退。"""
+    import shutil as _shutil
+    import pymupdf as _pymupdf
+    base = out / "v0715_regressions"
+    if base.exists():
+        _shutil.rmtree(base)
+    base.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    checks = []
+    required = [
+        "case_id", "status", "pptx_path", "pdf_path", "page_count", "planned_page_count",
+        "pdf_page_count", "page_count_source", "pages", "artifacts", "failures", "uncertainties", "limits",
+    ]
+
+    def structured_fields(res):
+        return all(k in res and res.get(k) is not None for k in required)
+
+    # 1) 显式 --case 不存在：rc2 / CASE_NOT_FOUND / 完整 13 项非空 result.json / 无 Traceback
+    missing_path = base / "does_not_exist.json"
+    mwork = base / "missing_case_work"
+    mout = base / "missing_case_out"
+    proc_m = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(missing_path),
+         "--work", str(mwork), "--output", str(mout), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env,
+    )
+    mres = common.read_json(mwork / "result.json") if (mwork / "result.json").exists() else {}
+    mtext = (proc_m.stdout or "") + "\n" + (proc_m.stderr or "")
+    mlines = [l for l in (proc_m.stdout or "").splitlines() if l.strip()]
+    checks.append({
+        "check": "v0715:explicit_missing_case_structured_rc2",
+        "ok": bool(
+            proc_m.returncode == 2
+            and "Traceback" not in mtext
+            and structured_fields(mres)
+            and mres.get("status") == "failed"
+            and mres.get("failure_code") == "CASE_NOT_FOUND"
+            and any(f.get("code") == "CASE_NOT_FOUND" for f in (mres.get("failures") or []))
+            and (mout / "result.json").exists()
+            and len(mlines) == 1
+            and json.loads(mlines[0]).get("reason") == "CASE_NOT_FOUND"
+        ),
+    })
+
+    # 2) 显式 --case 损坏 JSON：rc2 / INPUT_INVALID / 结构化失败 / 无 Traceback / 无假产物
+    bad_path = base / "broken_case.json"
+    bad_path.write_text('{"case_id": "broken", "deck": ', encoding="utf-8")
+    bwork = base / "bad_case_work"
+    bout = base / "bad_case_out"
+    proc_b = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(bad_path),
+         "--work", str(bwork), "--output", str(bout), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env,
+    )
+    bres = common.read_json(bwork / "result.json") if (bwork / "result.json").exists() else {}
+    btext = (proc_b.stdout or "") + "\n" + (proc_b.stderr or "")
+    blines = [l for l in (proc_b.stdout or "").splitlines() if l.strip()]
+    checks.append({
+        "check": "v0715:explicit_bad_json_structured_rc2",
+        "ok": bool(
+            proc_b.returncode == 2
+            and "Traceback" not in btext
+            and structured_fields(bres)
+            and bres.get("status") == "failed"
+            and bres.get("failure_code") == "INPUT_INVALID"
+            and bres.get("pptx_path") == common.NOT_GENERATED
+            and not (bwork / "deck.pptx").exists()
+            and any(f.get("code") == "INPUT_INVALID" and ("JSON" in (f.get("detail") or "") or "解析" in (f.get("detail") or ""))
+                    for f in (bres.get("failures") or []))
+            and (bout / "result.json").exists()
+            and len(blines) == 1
+            and json.loads(blines[0]).get("reason") == "INPUT_INVALID"
+        ),
+    })
+
+    # 3) 无渲染器且无图：复合表（缺格/多层表头）降级 text_unavailable，status=ok，figure/table limit 均存在
+    text_bin = base / "text_only_bin"
+    text_bin.mkdir(parents=True, exist_ok=True)
+    for tool in ("pdftotext", "pdfinfo"):
+        found = _shutil.which(tool)
+        if found:
+            target = text_bin / tool
+            try:
+                target.symlink_to(found)
+            except OSError:
+                _shutil.copy2(found, target)
+    fake_py = base / "fake_py"
+    fake_py.mkdir(parents=True, exist_ok=True)
+    (fake_py / "pypdf.py").write_text('raise ImportError("pypdf blocked in selftest")\n', encoding="utf-8")
+    synth_pdf = base / "complex_table_no_fig.pdf"
+    sdoc = _pymupdf.open()
+    spage = sdoc.new_page(width=595, height=842)
+    for x, y, txt, size in [
+        (50, 80, "Complex table without renderer", 16),
+        (50, 115, "This report summarizes baseline measurements collected during the replication run for three groups.", 10),
+        (50, 160, "Table 1. Baseline measurements by treatment group", 10),
+        (50, 190, "Group", 9), (220, 190, "Treatment period", 9),
+        (50, 212, "Control", 9), (220, 212, "Day 1", 9), (380, 212, "low dose", 9),
+        (50, 234, "Treated", 9), (220, 234, "1.2", 9), (380, 234, "high dose", 9),
+        (50, 270, "Section 2 Results", 14),
+        (50, 300, "The treated group increased from 1.2 to 3.4 across the measured period in this text-only fixture.", 10),
+        (50, 320, "Further analysis confirms that baseline measurements remain stable for all three groups.", 10),
+    ]:
+        spage.insert_text((x, y), txt, fontsize=size)
+    sdoc.save(str(synth_pdf))
+    sdoc.close()
+    scase_dir = base / "synth_case"
+    scase_dir.mkdir(parents=True, exist_ok=True)
+    _shutil.copy2(fixtures / "template.pptx", scase_dir / "tpl.pptx")
+    synth_case = {
+        "case_id": "v0715_synth_no_renderer_complex",
+        "paper": "complex_table_no_fig.pdf",
+        "template": "tpl.pptx",
+        "deck": {"max_pages": 5, "min_evidence_pages": 1},
+    }
+    _shutil.copy2(synth_pdf, scase_dir / "complex_table_no_fig.pdf")
+    scase_path = scase_dir / "case.json"
+    scase_path.write_text(json.dumps(synth_case, ensure_ascii=False, indent=2), encoding="utf-8")
+    env_text = dict(env)
+    env_text["PAPER_TO_PPT_DISABLE_PYMUPDF"] = "1"
+    env_text["PATH"] = str(text_bin)
+    old_pp = env_text.get("PYTHONPATH")
+    env_text["PYTHONPATH"] = str(fake_py) + ((os.pathsep + old_pp) if old_pp else "")
+    swork = base / "synth_work"
+    proc_s = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(scase_path),
+         "--work", str(swork), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env_text,
+    )
+    sres = common.read_json(swork / "result.json") if (swork / "result.json").exists() else {}
+    sidx = common.read_json(swork / "paper_index.json") if (swork / "paper_index.json").exists() else {}
+    stabs = sidx.get("tables") or []
+    slims = sres.get("limits") or []
+    silims = sidx.get("limits") or []
+    sfail = {f.get("code") for f in (sres.get("failures") or [])}
+    splan = common.read_json(swork / "page_plan.json") if (swork / "page_plan.json").exists() else {}
+    s_visuals = [
+        v for pg in (splan.get("pages") or [])
+        for v in (pg.get("visuals") or []) if v.get("kind") == "tab" or str(v.get("anchor_id") or "").startswith("tab:")
+    ]
+    checks.append({
+        "check": "v0715:no_renderer_complex_table_text_unavailable_ok",
+        "ok": bool(
+            proc_s.returncode == 0
+            and sres.get("status") == "ok"
+            and not (sres.get("status_detail") or {}).get("blocking_codes")
+            and len(stabs) == 1
+            and all(
+                t.get("kind") == "table"
+                and t.get("table_mode") == "text_unavailable"
+                and t.get("asset_status") == "unavailable_no_renderer"
+                and not t.get("asset")
+                and t.get("columns") == [] and t.get("rows") == []
+                and t.get("caption") and t.get("source_page") and t.get("context")
+                and t.get("unsupported_reasons")
+                for t in stabs
+            )
+            and "TABLE_TEXT_UNAVAILABLE" in slims
+            and "TABLE_TEXT_UNAVAILABLE" in silims
+            and "FIGURES_UNAVAILABLE_NO_RENDERER" in slims
+            and "FIGURES_UNAVAILABLE_NO_RENDERER" in silims
+            and "TABLE_MISSING" not in sfail
+            and "TABLE_MISSING" not in slims
+            and "BLOCKING:TABLE_MISSING" not in slims
+            and all(v.get("table_mode") == "text_unavailable" and not v.get("asset") for v in s_visuals)
+            and not list((swork / "assets").glob("table_*.png"))
+            and (swork / "deck.pptx").exists()
+        ),
+    })
+
+    # 4) 有渲染器时复杂表仍优先 image_crop，不被 text_unavailable 替代
+    cwork = base / "crop_work"
+    proc_c = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case",
+         str(fixtures / "cases" / "boundary_tables_unsupported.json"), "--work", str(cwork), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env,
+    )
+    cres = common.read_json(cwork / "result.json") if (cwork / "result.json").exists() else {}
+    cidx = common.read_json(cwork / "paper_index.json") if (cwork / "paper_index.json").exists() else {}
+    ctabs = cidx.get("tables") or []
+    checks.append({
+        "check": "v0715:complex_table_image_crop_preserved",
+        "ok": bool(
+            proc_c.returncode == 0
+            and cres.get("status") == "ok"
+            and len(ctabs) == 3
+            and all(
+                t.get("kind") == "table" and t.get("table_mode") == "image_crop"
+                and t.get("asset") and (cwork / str(t.get("asset"))).exists()
+                and t.get("asset_sha256") and t.get("bbox") and t.get("source_page") and t.get("caption")
+                for t in ctabs
+            )
+            and "TABLE_CROP_AS_IMAGE" in (cres.get("limits") or [])
+            and "TABLE_CROP_AS_IMAGE" in (cidx.get("limits") or [])
+        ),
+    })
+
+    # 5) 文本可用但无渲染器：复杂表保留题注/来源页/上下文，不生成伪表与假图
+    twork = base / "text_only_boundary_work"
+    proc_t = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case",
+         str(fixtures / "cases" / "boundary_tables_unsupported.json"), "--work", str(twork), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env_text,
+    )
+    tres = common.read_json(twork / "result.json") if (twork / "result.json").exists() else {}
+    tidx = common.read_json(twork / "paper_index.json") if (twork / "paper_index.json").exists() else {}
+    ttabs = tidx.get("tables") or []
+    tfigs = tidx.get("figures") or []
+    tplan = common.read_json(twork / "page_plan.json") if (twork / "page_plan.json").exists() else {}
+    t_visuals = [
+        v for pg in (tplan.get("pages") or []) for v in (pg.get("visuals") or [])
+        if v.get("kind") == "tab" or str(v.get("anchor_id") or "").startswith("tab:")
+    ]
+    checks.append({
+        "check": "v0715:text_only_captions_no_fake_table",
+        "ok": bool(
+            proc_t.returncode == 0
+            and tres.get("status") == "ok"
+            and len(ttabs) == 3
+            and all(
+                t.get("kind") == "table" and t.get("table_mode") == "text_unavailable"
+                and t.get("asset_status") == "unavailable_no_renderer"
+                and not t.get("asset") and t.get("caption") and t.get("source_page")
+                and "context" in t and t.get("unsupported_reasons")
+                for t in ttabs
+            )
+            and all(
+                f.get("kind") == "unavailable" and f.get("asset_status") == "unavailable_no_renderer"
+                and not f.get("asset") and f.get("caption") and f.get("page")
+                for f in tfigs
+            )
+            and "TABLE_TEXT_UNAVAILABLE" in (tres.get("limits") or [])
+            and "FIGURES_UNAVAILABLE_NO_RENDERER" in (tres.get("limits") or [])
+            and "TABLE_MISSING" not in {f.get("code") for f in (tres.get("failures") or [])}
+            and all(v.get("table_mode") == "text_unavailable" and not v.get("asset") for v in t_visuals)
+            and not list((twork / "assets").glob("*.png"))
+            and (twork / "deck.pptx").exists()
+        ),
+    })
+    return checks
+
+
+def v0716_regressions_check(fixtures, out):
+    """v0.7.16 回归：truthy 但无可用网格/带网格细分原因的复合表也必须输出 COMPLEX_TABLE_GRID_UNRELIABLE。"""
+    import shutil as _shutil
+    import pymupdf as _pymupdf
+    base = out / "v0716_regressions"
+    if base.exists():
+        _shutil.rmtree(base)
+    base.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    checks = []
+
+    # 无渲染器隔离环境：PATH 仅保留 pdfinfo/pdftotext，PYTHONPATH 阻断 pypdf，并禁用 pymupdf
+    text_bin = base / "text_only_bin"
+    text_bin.mkdir(parents=True, exist_ok=True)
+    for tool in ("pdftotext", "pdfinfo"):
+        found = _shutil.which(tool)
+        if found:
+            target = text_bin / tool
+            try:
+                target.symlink_to(found)
+            except OSError:
+                _shutil.copy2(found, target)
+    fake_py = base / "fake_py"
+    fake_py.mkdir(parents=True, exist_ok=True)
+    (fake_py / "pypdf.py").write_text('raise ImportError("pypdf blocked in selftest")\n', encoding="utf-8")
+    env_text = dict(env)
+    env_text["PAPER_TO_PPT_DISABLE_PYMUPDF"] = "1"
+    env_text["PATH"] = str(text_bin)
+    old_pp = env_text.get("PYTHONPATH")
+    env_text["PYTHONPATH"] = str(fake_py) + ((os.pathsep + old_pp) if old_pp else "")
+
+    # 运行期自造双层表头 + 缺格 + 空单元格 PDF：parse_table_grid 返回 truthy dict 且带三项细分原因
+    complex_pdf = base / "truthy_grid_complex.pdf"
+    cdoc = _pymupdf.open()
+    cpage = cdoc.new_page(width=612, height=792)
+    for x, y, txt, size in [
+        (72, 42, "Introduction", 13),
+        (72, 68, "This synthetic report contains a small observational cohort and no patient data.", 10),
+        (72, 82, "The study compared two treatment cohorts over a two year follow up interval.", 10),
+        (72, 96, "The primary aim was to demonstrate a complex table layout for tests.", 10),
+        (72, 121, "Methods", 13),
+        (72, 146, "Participants were assigned to cohort Alpha or Beta and assessed at baseline.", 10),
+        (72, 160, "Summary measurements were recorded as means and changes from baseline values.", 10),
+        (72, 174, "All numbers are synthetic and generated deterministically.", 10),
+        (72, 199, "Results", 13),
+        (72, 224, "This synthetic study evaluated 25 participants across two treatment cohorts.", 10),
+        (72, 238, "The following grid summarizes merged-cell outcomes and follow-up measurements.", 10),
+        (72, 262, "Table 1. Complex merged-cell cohort summary", 10),
+        (76, 282, "Cohort", 9), (226, 282, "Baseline", 9), (346, 282, "Followup", 9), (466, 282, "Change", 9),
+        (76, 302, "Group", 9), (226, 302, "Mean", 9), (346, 302, "Mean", 9), (466, 302, "Delta", 9),
+        (76, 322, "Alpha", 9), (226, 322, "12.5", 9), (346, 322, "9.4", 9), (466, 322, "-3.1", 9),
+        (76, 342, "Beta", 9), (346, 342, "11.2", 9), (466, 342, "+1.8", 9),
+        (76, 362, "Gamma", 9), (226, 362, "8.7", 9), (346, 362, "7.9", 9), (466, 362, "-0.8", 9),
+        (72, 425, "Discussion", 13),
+        (72, 450, "The table above uses two header levels and one intentionally blank cell.", 10),
+        (72, 464, "These synthetic values should not be interpreted as experimental evidence.", 10),
+        (72, 478, "The layout is intentionally compact so table grid parsing cannot be trusted.", 10),
+    ]:
+        cpage.insert_text((x, y), txt, fontsize=size)
+    cdoc.save(str(complex_pdf))
+    cdoc.close()
+    cdir = base / "complex_case"
+    cdir.mkdir(parents=True, exist_ok=True)
+    _shutil.copy2(fixtures / "template.pptx", cdir / "tpl.pptx")
+    _shutil.copy2(complex_pdf, cdir / "complex.pdf")
+    ccase_path = cdir / "case.json"
+    ccase_path.write_text(json.dumps({
+        "case_id": "v0716_truthy_grid_complex",
+        "paper": "complex.pdf",
+        "template": "tpl.pptx",
+        "deck": {"max_pages": 5, "min_evidence_pages": 1},
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    cwork = base / "complex_text_only_work"
+    proc_c = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(ccase_path),
+         "--work", str(cwork), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env_text,
+    )
+    cres = common.read_json(cwork / "result.json") if (cwork / "result.json").exists() else {}
+    cidx = common.read_json(cwork / "paper_index.json") if (cwork / "paper_index.json").exists() else {}
+    ctabs = cidx.get("tables") or []
+    ctab = ctabs[0] if len(ctabs) == 1 else {}
+    creasons = list(ctab.get("unsupported_reasons") or [])
+    cdetail = list(ctab.get("unsupported_reasons_detail") or [])
+    c_limits = cres.get("limits") or []
+    ci_limits = cidx.get("limits") or []
+    c_codes = {f.get("code") for f in (cres.get("failures") or [])}
+    cplan = common.read_json(cwork / "page_plan.json") if (cwork / "page_plan.json").exists() else {}
+    c_visuals = [
+        v for pg in (cplan.get("pages") or []) for v in (pg.get("visuals") or [])
+        if v.get("kind") == "tab" or str(v.get("anchor_id") or "").startswith("tab:")
+    ]
+    checks.append({
+        "check": "v0716:truthy_empty_grid_text_unavailable_exact_complex",
+        "ok": bool(
+            proc_c.returncode == 0
+            and cres.get("status") == "ok"
+            and not (cres.get("status_detail") or {}).get("blocking_codes")
+            and len(ctabs) == 1
+            and ctab.get("id") == "tab:1"
+            and ctab.get("kind") == "table"
+            and ctab.get("table_mode") == "text_unavailable"
+            and ctab.get("asset_status") == "unavailable_no_renderer"
+            and ctab.get("asset") is None
+            and ctab.get("columns") == [] and ctab.get("rows") == []
+            and ctab.get("caption") == "Table 1. Complex merged-cell cohort summary"
+            and ctab.get("source_page") == 1
+            and bool(ctab.get("context"))
+            and creasons == ["COMPLEX_TABLE_GRID_UNRELIABLE"]
+            and "ROW_CELL_COUNT_MISMATCH_OR_MERGED_CELL" in cdetail
+            and "EMPTY_CELL_OR_MERGED_SPAN" in cdetail
+            and "MULTI_LEVEL_HEADER" in cdetail
+            and "TABLE_TEXT_UNAVAILABLE" in c_limits
+            and "TABLE_TEXT_UNAVAILABLE:tab:1" in c_limits
+            and "FIGURES_UNAVAILABLE_NO_RENDERER" in c_limits
+            and "TABLE_TEXT_UNAVAILABLE" in ci_limits
+            and "FIGURES_UNAVAILABLE_NO_RENDERER" in ci_limits
+            and "TABLE_MISSING" not in c_codes
+            and "TABLE_MISSING" not in c_limits
+            and "TABLE_MISSING" not in ci_limits
+            and "BLOCKING:TABLE_MISSING" not in c_limits
+            and "BLOCKING:TABLE_MISSING" not in ci_limits
+            and all(v.get("table_mode") == "text_unavailable" and not v.get("asset") for v in c_visuals)
+            and not list((cwork / "assets").glob("table_*.png"))
+            and (cwork / "deck.pptx").exists()
+        ),
+    })
+
+    # 同一 truthy 网格在有渲染器时仍走 image_crop，并保留细分原因与 COMPLEX token
+    rwork = base / "complex_render_work"
+    proc_r = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(ccase_path),
+         "--work", str(rwork), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env,
+    )
+    rres = common.read_json(rwork / "result.json") if (rwork / "result.json").exists() else {}
+    ridx = common.read_json(rwork / "paper_index.json") if (rwork / "paper_index.json").exists() else {}
+    rtabs = ridx.get("tables") or []
+    rtab = rtabs[0] if len(rtabs) == 1 else {}
+    rreasons = list(rtab.get("unsupported_reasons") or [])
+    rasset = rwork / str(rtab.get("asset") or "")
+    checks.append({
+        "check": "v0716:truthy_grid_image_crop_preserved",
+        "ok": bool(
+            proc_r.returncode == 0
+            and rres.get("status") == "ok"
+            and len(rtabs) == 1
+            and rtab.get("kind") == "table"
+            and rtab.get("table_mode") == "image_crop"
+            and rtab.get("asset_status") == "ok"
+            and rtab.get("asset") and rasset.exists() and rasset.stat().st_size > 0
+            and rtab.get("asset_sha256")
+            and "TABLE_CROP_AS_IMAGE" in (rres.get("limits") or [])
+            and "TABLE_CROP_AS_IMAGE" in (ridx.get("limits") or [])
+            and "COMPLEX_TABLE_GRID_UNRELIABLE" in rreasons
+            and "ROW_CELL_COUNT_MISMATCH_OR_MERGED_CELL" in rreasons
+            and "EMPTY_CELL_OR_MERGED_SPAN" in rreasons
+            and "MULTI_LEVEL_HEADER" in rreasons
+        ),
+    })
+
+    # 正常简单表（可用 rows/columns、无细分原因）保持 native_text，不误判为复杂表
+    simple_pdf = base / "simple_native_table.pdf"
+    sdoc = _pymupdf.open()
+    spage = sdoc.new_page(width=612, height=792)
+    for x, y, txt, size in [
+        (72, 42, "Simple Table Report", 14),
+        (72, 72, "Introduction", 13),
+        (72, 96, "This synthetic report describes a straightforward experiment with complete observations.", 10),
+        (72, 110, "The report contains a simple two column table whose cells are fully populated.", 10),
+        (72, 124, "All numbers are synthetic and generated deterministically for testing purposes.", 10),
+        (72, 150, "Methods", 13),
+        (72, 174, "Participants were assigned to two groups and measured at the end of the study.", 10),
+        (72, 188, "Measurements were recorded with consistent units and no missing entries.", 10),
+        (72, 202, "The simple table below is suitable for native text grid extraction.", 10),
+        (72, 228, "Results", 13),
+        (72, 252, "The following simple table summarizes the measurement values for both groups.", 10),
+        (72, 266, "Table 1. Simple measurements", 10),
+        (76, 290, "Group", 9), (300, 290, "Value", 9),
+        (76, 310, "Control", 9), (300, 310, "1.2", 9),
+        (76, 330, "Treated", 9), (300, 330, "3.4", 9),
+        (72, 370, "Discussion", 13),
+        (72, 394, "The observed values are synthetic and are not experimental evidence.", 10),
+        (72, 408, "The layout is simple and the table grid is parsed reliably by the native text path.", 10),
+    ]:
+        spage.insert_text((x, y), txt, fontsize=size)
+    sdoc.save(str(simple_pdf))
+    sdoc.close()
+    sdir = base / "simple_case"
+    sdir.mkdir(parents=True, exist_ok=True)
+    _shutil.copy2(fixtures / "template.pptx", sdir / "tpl.pptx")
+    _shutil.copy2(simple_pdf, sdir / "simple.pdf")
+    scase_path = sdir / "case.json"
+    scase_path.write_text(json.dumps({
+        "case_id": "v0716_simple_native_table",
+        "paper": "simple.pdf",
+        "template": "tpl.pptx",
+        "deck": {"max_pages": 5, "min_evidence_pages": 1},
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    nwork = base / "simple_native_work"
+    proc_n = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "run_pipeline.py"), "--case", str(scase_path),
+         "--work", str(nwork), "--skip-pdf"],
+        capture_output=True, text=True, encoding="utf-8", env=env_text,
+    )
+    nres = common.read_json(nwork / "result.json") if (nwork / "result.json").exists() else {}
+    nidx = common.read_json(nwork / "paper_index.json") if (nwork / "paper_index.json").exists() else {}
+    ntabs = nidx.get("tables") or []
+    ntab = ntabs[0] if len(ntabs) == 1 else {}
+    checks.append({
+        "check": "v0716:simple_native_table_not_misclassified",
+        "ok": bool(
+            proc_n.returncode == 0
+            and nres.get("status") == "ok"
+            and len(ntabs) == 1
+            and ntab.get("kind") == "text_grid"
+            and ntab.get("table_mode") == "native_text"
+            and ntab.get("columns") == ["Group", "Value"]
+            and ntab.get("rows") == [["Control", "1.2"], ["Treated", "3.4"]]
+            and list(ntab.get("unsupported_reasons") or []) == []
+            and "COMPLEX_TABLE_GRID_UNRELIABLE" not in list(ntab.get("unsupported_reasons") or [])
+            and "TABLE_TEXT_UNAVAILABLE" not in (nres.get("limits") or [])
+            and "TABLE_MISSING" not in {f.get("code") for f in (nres.get("failures") or [])}
+        ),
+    })
+    return checks
 
 
 def main():
@@ -1340,6 +2408,18 @@ def main():
     report["typography_case"] = typo_check
     report["capabilities"] = capability_checks(fixtures, out)
     checks.extend(report["capabilities"])
+    new_checks = v0713_regressions_check(fixtures, out)
+    report["v0713_regressions"] = new_checks
+    checks.extend(new_checks)
+    new_checks_14 = v0714_regressions_check(fixtures, out)
+    report["v0714_regressions"] = new_checks_14
+    checks.extend(new_checks_14)
+    new_checks_15 = v0715_regressions_check(fixtures, out)
+    report["v0715_regressions"] = new_checks_15
+    checks.extend(new_checks_15)
+    new_checks_16 = v0716_regressions_check(fixtures, out)
+    report["v0716_regressions"] = new_checks_16
+    checks.extend(new_checks_16)
     boundary_det = True
     if args.section in ("boundary", "all"):
         bchecks, bentries = boundary_checks(fixtures, out, args.repeat, args.workers, args.skip_pdf)

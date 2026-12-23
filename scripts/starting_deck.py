@@ -641,7 +641,11 @@ def main():
     ap.add_argument("--only-page", type=int, default=None)
     ap.add_argument("--finalize", action="store_true")
     args = ap.parse_args()
-    case = common.load_case(Path(args.case).resolve())
+    try:
+        case = common.load_case(Path(args.case).resolve())
+    except common.CaseLoadError as exc:
+        print(json.dumps({"ok": False, "reason": exc.code, "detail": exc.detail}, ensure_ascii=False))
+        return 2
     case["_case_dir"] = str(Path(args.case).resolve().parent)
     work = Path(args.work).resolve()
     work.mkdir(parents=True, exist_ok=True)

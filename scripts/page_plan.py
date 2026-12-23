@@ -401,6 +401,9 @@ def _visual_dict(item, kind):
         "caption": cap,
         "page": item.get("page"),
         "asset": item.get("asset"),
+        "asset_status": item.get("asset_status"),
+        "table_mode": item.get("table_mode"),
+        "crop_scope": item.get("crop_scope"),
     }
 
 
@@ -526,9 +529,10 @@ def _all_visuals(index):
         if f.get("asset") or f.get("kind") != "missing":
             visuals.append((f, "figure"))
     for t in index.get("tables", []):
-        if t.get("kind") == "table_unsupported":
-            continue
-        if t.get("columns") and t.get("rows"):
+        has_grid = bool(t.get("columns") and t.get("rows"))
+        is_crop = t.get("table_mode") == "image_crop" and bool(t.get("asset"))
+        is_unavailable = t.get("table_mode") == "text_unavailable"
+        if has_grid or is_crop or is_unavailable:
             visuals.append((t, "table"))
     for eq in index.get("equations", []):
         if eq.get("asset") and eq.get("kind") == "image":
@@ -824,6 +828,7 @@ def build_plan(index, case, conflicts=None):
                 "id": fig["id"],
                 "number": fig["number"],
                 "asset": fig.get("asset"),
+                "asset_status": fig.get("asset_status"),
                 "page": fig["page"],
                 "caption": fig["caption"],
                 "context": fig.get("context", ""),
@@ -833,13 +838,18 @@ def build_plan(index, case, conflicts=None):
         )
     for tab in index["tables"]:
         if tab.get("kind") == "table_unsupported":
-            continue  # 退化表只保留题注/失败码，不当成可展示原生表格的证据页
+            continue  # 旧版退化表跳过；新版复杂表以 image_crop 或 text_unavailable 进入证据规划
+        has_grid = bool(tab.get("columns") and tab.get("rows"))
+        if not (has_grid or tab.get("table_mode") == "image_crop" or tab.get("table_mode") == "text_unavailable"):
+            continue
         ev_items.append(
             {
                 "kind": "tab",
                 "id": tab["id"],
                 "number": tab["number"],
-                "asset": None,
+                "asset": tab.get("asset"),
+                "asset_status": tab.get("asset_status"),
+                "table_mode": tab.get("table_mode"),
                 "page": tab["page"],
                 "caption": tab["caption"],
                 "context": tab.get("context", ""),
@@ -929,7 +939,7 @@ def build_plan(index, case, conflicts=None):
                     "title": "技术路线（图 %s）" % sch["number"],
                     "claim": trim_clause(re.sub(r"^\s*(图|Figure|Fig\.?)\s*[0-9.\-]+\s*[：:.、]?\s*", "", sch["caption"]), CLAIM_MAX_CHARS),
                     "bullets": pick_bullets(index["anchors"].get(sch["id"], {}).get("text", ""), limit=3)[0],
-                    "figure": {"anchor_id": sch["id"], "asset": sch.get("asset"), "number": sch["number"], "kind": sch["kind"], "caption": sch["caption"], "page": sch.get("page")},
+                    "figure": {"anchor_id": sch["id"], "asset": sch.get("asset"), "number": sch["number"], "kind": sch["kind"], "caption": sch["caption"], "page": sch.get("page"), "asset_status": sch.get("asset_status"), "table_mode": sch.get("table_mode")},
                     "anchor_ids": [sch["id"]],
                 }
             )
@@ -964,7 +974,7 @@ def build_plan(index, case, conflicts=None):
             ) + trim_clause(caption, 26),
             "claim": claim,
             "bullets": bullets,
-            "figure": {"anchor_id": item["id"], "asset": item.get("asset"), "number": item["number"], "kind": item["kind"], "caption": item["caption"], "page": item.get("page")},
+            "figure": {"anchor_id": item["id"], "asset": item.get("asset"), "asset_status": item.get("asset_status"), "table_mode": item.get("table_mode"), "number": item["number"], "kind": item["kind"], "caption": item["caption"], "page": item.get("page")},
             "anchor_ids": [item["id"]] + ([figure_section_id(index, item)] if figure_section_id(index, item) else []) + extra_anchors(index, bullets, [item["id"]]),
             "dropped_bullets": dropped,
         }
@@ -1362,7 +1372,11 @@ def main():
     ap.add_argument("--work", default="work")
     args = ap.parse_args()
 
-    case = common.load_case(args.case)
+    try:
+        case = common.load_case(args.case)
+    except common.CaseLoadError as exc:
+        print(json.dumps({"ok": False, "reason": exc.code, "detail": exc.detail}, ensure_ascii=False))
+        return 2
     work = Path(args.work).resolve()
     index = common.read_json(Path(args.index).resolve())
 
